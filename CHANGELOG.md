@@ -1,5 +1,14 @@
 # Azeroth Creature Compendium
 
+## v1.0.0 (2026-11-08)
+- Promoted Azeroth Creature Compendium from beta to full release (`v1.0.0`) for the World of Warcraft Forever launch.
+- Includes all features and stability fixes from the beta testing cycle:
+  - Compendium browser (`/acc`) with 3D creature models, zone and dungeon lists, subzone locations, and search filtering.
+  - Creature research ranks (*Safari Greenhorn* through *The Hemetinator*) with medallion and portrait icons.
+  - Loot, Combat, and Profession tooltip sections supporting Sidecar or Embedded layouts, customizable hotkeys (`Shift`, `Ctrl`, `Alt`, `Always`, `Never`), and cursor or tooltip anchoring.
+  - Zero-taint combat tracking for enemy spells and immunities using standard unit and UI events.
+  - Automatic inactivity in PvP battlegrounds and arenas, plus safe handling of restricted unit values inside instances.
+
 ## v0.10.6-beta (2026-10-15)
 - Fixed a bug where destroying enemy totems, wards (such as Murloc Healing Wards), or secondary targets mid-combat without looting them did not always count as a kill.
 - Added a check so creatures tapped by other players are not counted toward your kill total.
