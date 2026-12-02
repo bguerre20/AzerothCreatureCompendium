@@ -34,6 +34,7 @@
   - **Embedded Mode (`EMBEDDED`):** Append creature data directly inside Blizzard's default `GameTooltip`.
   - **Anchor Point:** Attach tooltips to Blizzard's main tooltip or follow the mouse cursor.
 - **New Creature Indicator:** Shows a brief prompt on attackable enemy creature tooltips when you encounter an undocumented mob for the first time (can be toggled off in settings or via `/acc newmob`).
+- **Instance Restriction Notice:** Displays a compact 3-line notice on dungeon and raid tooltips when Blizzard API restrictions block creature lookups (shown by default, can be hidden in settings or via `/acc notice`).
 
 ### 2. Compendium Browser (`/acc`)
 - **Zone & Creature List:** Searchable list of discovered open-world zones, dungeons, and creatures. Hover over any zone or dungeon to view how many creatures and research ranks you have recorded there.
@@ -71,6 +72,7 @@ Use `/acc`, `/compendium`, `/pokedex`, or the legacy aliases `/bgl` and `/bgloot
 | `/acc dock <beside\|above>` | Position sidecar tooltips beside or above/below the main tooltip |
 | `/acc anchor <tooltip\|cursor>` | Anchor tooltips to the main tooltip or mouse cursor |
 | `/acc newmob` | Toggle tooltip info on unrecorded creatures |
+| `/acc notice` | Toggle the API restriction notice on dungeon and raid tooltips |
 | `/acc debug` | Toggle debug mode (show raw Lua errors vs fail-safe suppression) |
 | `/acc max <1-25>` | Set the maximum number of items shown in tooltips |
 | `/acc lookup <name>` | Search for a recorded creature in chat |

@@ -43,6 +43,7 @@ addon.DEFAULT_SETTINGS = {
     showMoney = true,              -- Display average coin drop
     showHint = true,               -- Show hotkey hints on mob tooltips
     showNewMobTooltip = true,      -- Show tooltip status/hints on unrecorded creatures
+    showRestrictionNotice = true,  -- Show API restriction notice on dungeon/raid tooltips
     showSample = true,             -- Show drop occurrences and sample sizes
 
     -- Minimap
@@ -323,6 +324,9 @@ local function SlashCommandHandler(msg)
     elseif cmd == "newmob" or cmd == "firstencounter" or cmd == "unrecorded" then
         addon.db.settings.showNewMobTooltip = not addon.db.settings.showNewMobTooltip
         addon:Print("Unrecorded creature tooltip info: %s", addon.db.settings.showNewMobTooltip and "|cff00ff00Enabled|r" or "|cffff2020Disabled|r")
+    elseif cmd == "notice" or cmd == "restriction" or cmd == "restrictions" then
+        addon.db.settings.showRestrictionNotice = not addon.db.settings.showRestrictionNotice
+        addon:Print("Dungeon/raid API restriction tooltip notice: %s", addon.db.settings.showRestrictionNotice and "|cff00ff00Enabled|r" or "|cffff2020Disabled|r")
     elseif cmd == "debug" or cmd == "debugmode" then
         addon.db.settings.debugMode = not addon.db.settings.debugMode
         addon:Print("Debug mode (show raw Lua errors): %s", addon.db.settings.debugMode and "|cffff8000Enabled|r" or "|cff00ff00Disabled (Safe Mode)|r")
@@ -369,6 +373,7 @@ local function SlashCommandHandler(msg)
         print("  |cffffd100/acc anchor <tooltip|cursor>|r - Set tooltip anchor to main tooltip or mouse cursor")
         print("  |cffffd100/acc dock <beside|above>|r - Set sidecar docking orientation")
         print("  |cffffd100/acc newmob|r - Toggle tooltip info on unrecorded creatures")
+        print("  |cffffd100/acc notice|r - Toggle API restriction notice on dungeon/raid tooltips")
         print("  |cffffd100/acc debug|r - Toggle Debug Mode (show raw Lua errors vs fail-safe suppression)")
         print("  |cffffd100/acc max <1-25>|r - Max drops shown in tooltip")
         print("  |cffffd100/acc lookup <name>|r - Search recorded creature by name")
