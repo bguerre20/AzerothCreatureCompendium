@@ -8,12 +8,15 @@ manual-changelog:
   markup-type: markdown
 
 ignore:
+  - .git
   - .github
+  - .gitignore
+  - .luacheckrc
+  - .pkgmeta
   - .vscode
   - .gemini
   - .agents
   - .tools
-  - .luacheckrc
   - docs
   - Art
   - DEPLOYMENT_PIPELINE.md

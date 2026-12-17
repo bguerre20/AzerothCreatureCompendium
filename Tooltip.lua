@@ -466,7 +466,25 @@ end
 -- Tooltip Unit Inspection Hooks
 -------------------------------------------------------------------------------
 
-local RESTRICTION_NOTICE = "|cff00ff96[Compendium]|r |cff888888Unable to retrieve information due to WoW API restrictions.|r"
+local RESTRICTION_NOTICE_LINES = {
+    "|cff00ff96[Compendium]|r",
+    "|cff888888Unable to retrieve info due to|r",
+    "|cff888888WoW API restrictions.|r",
+}
+
+local function ShouldShowRestrictionNotice()
+    return not (addon.db and addon.db.settings and addon.db.settings.showRestrictionNotice == false)
+end
+
+local function AddRestrictionNotice(tooltip)
+    if not tooltip or not tooltip.AddLine or not ShouldShowRestrictionNotice() then
+        return
+    end
+    for _, line in ipairs(RESTRICTION_NOTICE_LINES) do
+        tooltip:AddLine(line)
+    end
+    tooltip:Show()
+end
 
 local function HideAllCompanionTooltips()
     if lootTooltip then lootTooltip:Hide() end
@@ -506,8 +524,7 @@ function addon:OnTooltipSetUnit(tooltip, data)
     if not unit then
         HideAllCompanionTooltips()
         if isRestricted then
-            tooltip:AddLine(RESTRICTION_NOTICE)
-            tooltip:Show()
+            AddRestrictionNotice(tooltip)
         end
         return
     end
@@ -544,8 +561,7 @@ function addon:OnTooltipSetUnit(tooltip, data)
     if not npcID then
         HideAllCompanionTooltips()
         if isRestricted then
-            tooltip:AddLine(RESTRICTION_NOTICE)
-            tooltip:Show()
+            AddRestrictionNotice(tooltip)
         end
         return
     end
@@ -670,10 +686,7 @@ local function SafeInvokeTooltipSetUnit(tooltip, data)
     if not ok then
         HideAllCompanionTooltips()
         if tooltip and tooltip.AddLine then
-            pcall(function()
-                tooltip:AddLine(RESTRICTION_NOTICE)
-                tooltip:Show()
-            end)
+            pcall(AddRestrictionNotice, tooltip)
         end
     end
 end

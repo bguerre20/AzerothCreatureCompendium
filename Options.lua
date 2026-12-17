@@ -43,7 +43,7 @@ local function InitializeOptions()
     -- Section 1: Activation Hotkeys & Modes (Taint-Free Native Button Groups)
     ---------------------------------------------------------------------------
     local hotkeyHeader = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    hotkeyHeader:SetPoint("TOPLEFT", subtitle, "BOTTOMLEFT", 0, -20)
+    hotkeyHeader:SetPoint("TOPLEFT", subtitle, "BOTTOMLEFT", 0, -16)
     hotkeyHeader:SetText("Tooltip Activation Modes")
 
     local hotkeyChoices = { "SHIFT", "CTRL", "ALT", "ALWAYS", "NEVER" }
@@ -185,7 +185,7 @@ local function InitializeOptions()
     -- Section 2: Tooltip Layout & Docking
     ---------------------------------------------------------------------------
     local appearanceHeader = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    appearanceHeader:SetPoint("TOPLEFT", profKeyLabel, "BOTTOMLEFT", -4, -26)
+    appearanceHeader:SetPoint("TOPLEFT", profKeyLabel, "BOTTOMLEFT", -4, -22)
     appearanceHeader:SetText("Tooltip Layout & Appearance")
 
     -- Row 1: Layout Mode (Sidecar vs Embedded)
@@ -320,7 +320,7 @@ local function InitializeOptions()
 
     -- Checkbox: Show hotkey hint
     local hintCheck = CreateFrame("CheckButton", "AzerothCompendiumHintCheck", panel, "InterfaceOptionsCheckButtonTemplate")
-    hintCheck:SetPoint("TOPLEFT", dockLabel, "BOTTOMLEFT", -4, -8)
+    hintCheck:SetPoint("TOPLEFT", dockLabel, "BOTTOMLEFT", -4, -6)
     local hintLabel = hintCheck.Text or _G[hintCheck:GetName() .. "Text"]
     if hintLabel then
         hintLabel:SetText("Show hotkey hint line on creature tooltips")
@@ -332,7 +332,7 @@ local function InitializeOptions()
 
     -- Checkbox: Show tooltip info on unrecorded creatures (first encounter)
     local newMobCheck = CreateFrame("CheckButton", "AzerothCompendiumNewMobCheck", panel, "InterfaceOptionsCheckButtonTemplate")
-    newMobCheck:SetPoint("TOPLEFT", hintCheck, "BOTTOMLEFT", 0, -2)
+    newMobCheck:SetPoint("TOPLEFT", hintCheck, "BOTTOMLEFT", 0, 0)
     local newMobLabel = newMobCheck.Text or _G[newMobCheck:GetName() .. "Text"]
     if newMobLabel then
         newMobLabel:SetText("Show tooltip info on unrecorded creatures (first encounter)")
@@ -342,9 +342,21 @@ local function InitializeOptions()
         addon.db.settings.showNewMobTooltip = self:GetChecked()
     end)
 
+    -- Checkbox: Show API restriction notice on dungeon/raid tooltips
+    local restrictionNoticeCheck = CreateFrame("CheckButton", "AzerothCompendiumRestrictionNoticeCheck", panel, "InterfaceOptionsCheckButtonTemplate")
+    restrictionNoticeCheck:SetPoint("TOPLEFT", newMobCheck, "BOTTOMLEFT", 0, 0)
+    local restrictionNoticeLabel = restrictionNoticeCheck.Text or _G[restrictionNoticeCheck:GetName() .. "Text"]
+    if restrictionNoticeLabel then
+        restrictionNoticeLabel:SetText("Show API restriction notice on dungeon/raid tooltips")
+        restrictionNoticeLabel:SetFontObject("GameFontHighlight")
+    end
+    restrictionNoticeCheck:SetScript("OnClick", function(self)
+        addon.db.settings.showRestrictionNotice = self:GetChecked() and true or false
+    end)
+
     -- Checkbox: Show average money dropped
     local moneyCheck = CreateFrame("CheckButton", "AzerothCompendiumMoneyCheck", panel, "InterfaceOptionsCheckButtonTemplate")
-    moneyCheck:SetPoint("TOPLEFT", newMobCheck, "BOTTOMLEFT", 0, -2)
+    moneyCheck:SetPoint("TOPLEFT", restrictionNoticeCheck, "BOTTOMLEFT", 0, 0)
     local moneyLabel = moneyCheck.Text or _G[moneyCheck:GetName() .. "Text"]
     if moneyLabel then
         moneyLabel:SetText("Show average coin dropped by creature")
@@ -356,7 +368,7 @@ local function InitializeOptions()
 
     -- Checkbox: Track Combat Log (Attacks, Spells, Immunities)
     local combatLogCheck = CreateFrame("CheckButton", "AzerothCompendiumCombatLogCheck", panel, "InterfaceOptionsCheckButtonTemplate")
-    combatLogCheck:SetPoint("TOPLEFT", moneyCheck, "BOTTOMLEFT", 0, -2)
+    combatLogCheck:SetPoint("TOPLEFT", moneyCheck, "BOTTOMLEFT", 0, 0)
     local combatLogLabel = combatLogCheck.Text or _G[combatLogCheck:GetName() .. "Text"]
     if combatLogLabel then
         combatLogLabel:SetText("Track mob attacks, spells, and immunities via Combat Log")
@@ -368,7 +380,7 @@ local function InitializeOptions()
 
     -- Checkbox: Show Minimap Button
     local minimapCheck = CreateFrame("CheckButton", "AzerothCompendiumMinimapCheck", panel, "InterfaceOptionsCheckButtonTemplate")
-    minimapCheck:SetPoint("TOPLEFT", combatLogCheck, "BOTTOMLEFT", 0, -2)
+    minimapCheck:SetPoint("TOPLEFT", combatLogCheck, "BOTTOMLEFT", 0, 0)
     local minimapLabel = minimapCheck.Text or _G[minimapCheck:GetName() .. "Text"]
     if minimapLabel then
         minimapLabel:SetText("Show Minimap compendium tome button")
@@ -388,7 +400,7 @@ local function InitializeOptions()
 
     -- Checkbox: Debug Mode (Show raw Lua errors vs fail-safe suppression)
     local debugCheck = CreateFrame("CheckButton", "AzerothCompendiumDebugCheck", panel, "InterfaceOptionsCheckButtonTemplate")
-    debugCheck:SetPoint("TOPLEFT", minimapCheck, "BOTTOMLEFT", 0, -2)
+    debugCheck:SetPoint("TOPLEFT", minimapCheck, "BOTTOMLEFT", 0, 0)
     local debugLabel = debugCheck.Text or _G[debugCheck:GetName() .. "Text"]
     if debugLabel then
         debugLabel:SetText("Enable Debug Mode (show raw Lua errors instead of suppressing API restriction errors)")
@@ -407,7 +419,7 @@ local function InitializeOptions()
 
     -- Quick Action: Open Pokédex Window
     local openWinBtn = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    openWinBtn:SetPoint("TOPLEFT", instanceNotice, "BOTTOMLEFT", 0, -10)
+    openWinBtn:SetPoint("TOPLEFT", instanceNotice, "BOTTOMLEFT", 0, -8)
     openWinBtn:SetSize(190, 26)
     openWinBtn:SetText("|cffffd100Open Compendium Window|r")
     openWinBtn:SetScript("OnClick", function()
@@ -428,6 +440,7 @@ local function InitializeOptions()
 
         hintCheck:SetChecked(s.showHint ~= false)
         newMobCheck:SetChecked(s.showNewMobTooltip ~= false)
+        restrictionNoticeCheck:SetChecked(s.showRestrictionNotice ~= false)
         moneyCheck:SetChecked(s.showMoney ~= false)
         combatLogCheck:SetChecked(s.trackCombat ~= false)
         minimapCheck:SetChecked(s.showMinimap ~= false)

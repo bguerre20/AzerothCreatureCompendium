@@ -85,6 +85,9 @@ function addon:InitDatabase()
     if db.settings.showNewMobTooltip == nil then
         db.settings.showNewMobTooltip = true
     end
+    if db.settings.showRestrictionNotice == nil then
+        db.settings.showRestrictionNotice = true
+    end
     if db.settings.debugMode == nil then
         db.settings.debugMode = false
     end

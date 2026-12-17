@@ -1,5 +1,10 @@
 # Azeroth Creature Compendium
 
+## Unreleased
+- Split the instance API restriction tooltip notice into three compact lines so narrow tooltips do not stretch wide.
+- Added an Options setting and `/acc notice` slash command to hide or show the dungeon and raid API restriction notice.
+- Standardized `lint.ps1`, `deploy.ps1`, GitHub Actions workflows, `.pkgmeta` ignore rules, and MIT `LICENSE` packaging metadata.
+
 ## v1.0.0 (2026-11-08)
 - Promoted Azeroth Creature Compendium from beta to full release (`v1.0.0`) for the World of Warcraft Forever launch.
 - Includes all features and stability fixes from the beta testing cycle:

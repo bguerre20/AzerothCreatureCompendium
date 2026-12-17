@@ -1,70 +1,109 @@
-# deploy.ps1 - Copies development files to your World of Warcraft AddOns folder
+[CmdletBinding()]
 param(
-    [string]$TargetDir = "c:\Program Files (x86)\World of Warcraft\_classic_beta_\Interface\AddOns\AzerothCreatureCompendium"
+    [string]$Flavor = "",
+    [string]$TargetDir = "",
+    [switch]$SkipLint,
+    [switch]$DryRun
 )
 
-Write-Host "==========================================" -ForegroundColor Cyan
-Write-Host " Azeroth Creature Compendium -> WoW Deploy" -ForegroundColor Cyan
-Write-Host "==========================================" -ForegroundColor Cyan
+$ErrorActionPreference = "Stop"
+$RepoRoot = $PSScriptRoot
+$TocFile = Get-ChildItem -Path $RepoRoot -Filter "*.toc" | Select-Object -First 1
+if (-not $TocFile) {
+    throw "No .toc file found in $RepoRoot"
+}
+$AddonName = [System.IO.Path]::GetFileNameWithoutExtension($TocFile.Name)
 
-if (-not (Test-Path $TargetDir)) {
-    Write-Host "Creating target folder: $TargetDir" -ForegroundColor Yellow
+if (-not $SkipLint) {
+    $lintScript = Join-Path $RepoRoot "lint.ps1"
+    if (Test-Path $lintScript) {
+        & powershell -ExecutionPolicy Bypass -File $lintScript
+        if ($LASTEXITCODE -ne 0) {
+            throw "lint.ps1 failed with exit code $LASTEXITCODE. Aborting deploy."
+        }
+    }
+}
+
+function Resolve-WoWAddOnsRoot {
+    param([string]$RequestedFlavor)
+
+    if ($env:WOW_ADDONS_DIR -and (Test-Path $env:WOW_ADDONS_DIR)) {
+        return $env:WOW_ADDONS_DIR
+    }
+
+    $wowBases = @(
+        (Join-Path ${env:ProgramFiles(x86)} "World of Warcraft"),
+        (Join-Path $env:ProgramFiles "World of Warcraft")
+    ) | Where-Object { $_ -and (Test-Path $_) }
+
+    $flavorOrder = @("_forever_", "_classic_forever_", "_classic_era_", "_classic_beta_", "_anniversary_")
+    if ($RequestedFlavor) {
+        $flavorOrder = @($RequestedFlavor)
+    }
+
+    foreach ($wowBase in $wowBases) {
+        foreach ($dirName in $flavorOrder) {
+            $candidate = Join-Path $wowBase "$dirName\Interface\AddOns"
+            if (Test-Path $candidate) {
+                return $candidate
+            }
+        }
+    }
+
+    throw "Could not find a WoW AddOns directory. Set WOW_ADDONS_DIR or pass -TargetDir."
+}
+
+if (-not $TargetDir) {
+    $addOnsRoot = Resolve-WoWAddOnsRoot -RequestedFlavor $Flavor
+    $TargetDir = Join-Path $addOnsRoot $AddonName
+}
+
+$runtimeRelPaths = [System.Collections.Generic.List[string]]::new()
+$runtimeRelPaths.Add($TocFile.Name)
+
+foreach ($line in (Get-Content -Path $TocFile.FullName)) {
+    $trimmed = $line.Trim()
+    if (-not $trimmed -or $trimmed.StartsWith("#")) {
+        continue
+    }
+    $rel = $trimmed -replace "/", "\"
+    if (Test-Path (Join-Path $RepoRoot $rel)) {
+        $runtimeRelPaths.Add($rel)
+    }
+}
+
+foreach ($assetDir in @("Media", "Libs")) {
+    $fullAssetDir = Join-Path $RepoRoot $assetDir
+    if (Test-Path $fullAssetDir) {
+        foreach ($file in (Get-ChildItem -Path $fullAssetDir -Recurse -File)) {
+            $rel = $file.FullName.Substring($RepoRoot.Length).TrimStart("\")
+            if (-not $runtimeRelPaths.Contains($rel)) {
+                $runtimeRelPaths.Add($rel)
+            }
+        }
+    }
+}
+
+if ($DryRun) {
+    Write-Host "[DryRun] Target: $TargetDir"
+    $runtimeRelPaths | ForEach-Object { Write-Host "  $_" }
+    exit 0
+}
+
+if (Test-Path $TargetDir) {
+    Get-ChildItem -Path $TargetDir -Recurse -Include *.lua, *.toc -File | Remove-Item -Force
+} else {
     New-Item -ItemType Directory -Path $TargetDir -Force | Out-Null
 }
 
-$CurrentDir = $PSScriptRoot
-if (-not $CurrentDir) { $CurrentDir = Get-Location }
-
-# 1. Pre-Deploy Static Analysis Gate (LuaCheck)
-$LintScript = Join-Path $CurrentDir "lint.ps1"
-if (Test-Path $LintScript) {
-    Write-Host "`n[Step 1/2] Running pre-deploy LuaCheck gate..." -ForegroundColor Cyan
-    & $LintScript
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "`n[ABORTED] LuaCheck failed! Fix lint errors before deploying to World of Warcraft." -ForegroundColor Red
-        exit $LASTEXITCODE
+foreach ($rel in $runtimeRelPaths) {
+    $src = Join-Path $RepoRoot $rel
+    $dst = Join-Path $TargetDir $rel
+    $dstParent = Split-Path -Path $dst -Parent
+    if (-not (Test-Path $dstParent)) {
+        New-Item -ItemType Directory -Path $dstParent -Force | Out-Null
     }
+    Copy-Item -Path $src -Destination $dst -Force
 }
 
-Write-Host "`n[Step 2/2] Copying addon files to World of Warcraft..." -ForegroundColor Cyan
-
-# List of items/patterns to exclude from the in-game folder
-$Excludes = @(
-    ".git*",
-    "deploy.ps1",
-    "deploy.bat",
-    "lint.ps1",
-    "lint-report.txt",
-    ".tools*",
-    ".luacheck*",
-    ".vscode*",
-    ".gemini*",
-    ".agents*",
-    "AGENTS.md",
-    "DEPLOYMENT_PIPELINE.md",
-    ".pkgmeta",
-    "docs*",
-    "Art*"
-)
-
-Write-Host "Source: $CurrentDir" -ForegroundColor Gray
-Write-Host "Target: $TargetDir" -ForegroundColor Gray
-
-# Copy all files/folders except excluded patterns
-Get-ChildItem -Path $CurrentDir -Force | Where-Object {
-    $item = $_
-    $skip = $false
-    foreach ($pattern in $Excludes) {
-        if ($item.Name -like $pattern) {
-            $skip = $true
-            break
-        }
-    }
-    -not $skip
-} | ForEach-Object {
-    Copy-Item -Path $_.FullName -Destination $TargetDir -Recurse -Force
-    Write-Host " [OK] Copied $($_.Name)" -ForegroundColor Green
-}
-
-Write-Host "`n Deployment complete!" -ForegroundColor Cyan
-Write-Host " In-game: Type /reload to apply changes." -ForegroundColor Yellow
+Write-Host "Deployed $($runtimeRelPaths.Count) files for $AddonName to $TargetDir"

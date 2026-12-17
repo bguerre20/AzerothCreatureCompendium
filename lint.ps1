@@ -1,65 +1,52 @@
-# lint.ps1 - Runs LuaCheck static analysis on Azeroth Creature Compendium
+[CmdletBinding()]
 param(
-    [switch]$SaveReport,
-    [string]$ReportPath = "lint-report.txt"
+    [switch]$SaveReport
 )
 
-Write-Host "==========================================" -ForegroundColor Cyan
-Write-Host " Azeroth Creature Compendium -> Lua Lint" -ForegroundColor Cyan
-Write-Host "==========================================" -ForegroundColor Cyan
+$ErrorActionPreference = "Stop"
+$RepoRoot = $PSScriptRoot
+$LuacheckVersion = "1.2.0"
 
-$CurrentDir = $PSScriptRoot
-if (-not $CurrentDir) { $CurrentDir = Get-Location }
+function Resolve-Luacheck {
+    $cmd = Get-Command luacheck -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
 
-# 1. Locate or download luacheck binary
-$LuacheckCmd = Get-Command luacheck -ErrorAction SilentlyContinue
-$LuacheckExe = $null
-
-if ($LuacheckCmd) {
-    $LuacheckExe = $LuacheckCmd.Source
-    Write-Host "Using system luacheck: $LuacheckExe" -ForegroundColor Gray
-} else {
-    $ToolsDir = Join-Path $CurrentDir ".tools"
-    $LocalExe = Join-Path $ToolsDir "luacheck.exe"
-    
-    if (-not (Test-Path $LocalExe)) {
-        Write-Host "Luacheck not found in PATH. Downloading standalone binary to .tools\..." -ForegroundColor Yellow
-        New-Item -ItemType Directory -Path $ToolsDir -Force | Out-Null
-        $DownloadUrl = "https://github.com/lunarmodules/luacheck/releases/download/v1.2.0/luacheck.exe"
-        try {
-            Invoke-WebRequest -Uri $DownloadUrl -OutFile $LocalExe -UseBasicParsing
-            Write-Host "Downloaded luacheck.exe successfully." -ForegroundColor Green
-        } catch {
-            Write-Host "Error downloading luacheck.exe: $_" -ForegroundColor Red
-            exit 1
+    $candidates = @(
+        (Join-Path $env:LOCALAPPDATA "Programs\luacheck\luacheck.exe"),
+        (Join-Path $RepoRoot ".tools\luacheck.exe"),
+        (Join-Path $env:USERPROFILE "scoop\shims\luacheck.exe"),
+        (Join-Path $env:ProgramData "chocolatey\bin\luacheck.exe")
+    )
+    foreach ($candidate in $candidates) {
+        if ($candidate -and (Test-Path $candidate)) {
+            return $candidate
         }
     }
-    $LuacheckExe = $LocalExe
-    Write-Host "Using local luacheck: $LuacheckExe" -ForegroundColor Gray
+
+    $toolsDir = Join-Path $RepoRoot ".tools"
+    if (-not (Test-Path $toolsDir)) {
+        New-Item -ItemType Directory -Path $toolsDir -Force | Out-Null
+    }
+    $localExe = Join-Path $toolsDir "luacheck.exe"
+    $downloadUrl = "https://github.com/lunarmodules/luacheck/releases/download/v$LuacheckVersion/luacheck.exe"
+    Write-Host "Downloading luacheck v$LuacheckVersion into .tools..."
+    Invoke-WebRequest -Uri $downloadUrl -OutFile $localExe -UseBasicParsing
+    return $localExe
 }
 
-# 2. Run luacheck with repository .luacheckrc
-Write-Host "Running LuaCheck across codebase...`n" -ForegroundColor Cyan
+$luacheckExe = Resolve-Luacheck
+$configPath = Join-Path $RepoRoot ".luacheckrc"
+$argsList = @(".", "--config", $configPath)
 
-$ConfigPath = Join-Path $CurrentDir ".luacheckrc"
-$Arguments = @($CurrentDir)
-if (Test-Path $ConfigPath) {
-    $Arguments += @("--config", $ConfigPath)
+Push-Location $RepoRoot
+try {
+    if ($SaveReport) {
+        $reportPath = Join-Path $RepoRoot "lint-report.txt"
+        & $luacheckExe @argsList | Tee-Object -FilePath $reportPath
+    } else {
+        & $luacheckExe @argsList
+    }
+    exit $LASTEXITCODE
+} finally {
+    Pop-Location
 }
-
-if ($SaveReport) {
-    $FullReportPath = Join-Path $CurrentDir $ReportPath
-    & $LuacheckExe $Arguments | Tee-Object -FilePath $FullReportPath
-    Write-Host "`nReport saved to: $FullReportPath" -ForegroundColor Green
-} else {
-    & $LuacheckExe $Arguments
-}
-
-$ExitCode = $LASTEXITCODE
-if ($ExitCode -eq 0) {
-    Write-Host "`n[PASS] No linting errors or warnings found!" -ForegroundColor Green
-} else {
-    Write-Host "`n[WARN/FAIL] LuaCheck detected issues (exit code $ExitCode)." -ForegroundColor Yellow
-}
-
-exit $ExitCode

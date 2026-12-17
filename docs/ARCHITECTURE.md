@@ -1,7 +1,7 @@
 # Azeroth Creature Compendium - System Architecture
 
 > **Document Version:** 1.0.1  
-> **Target Environment:** World of Warcraft Classic & Forever Beta (Interface: 11506, 11505, 11504, 11503, 11404, 16001)  
+> **Target Environment:** World of Warcraft Classic & Forever (Interface: 11506, 11505, 11504, 11503, 11404, 16001)  
 > **Status:** Active / Production  
 > **Audience:** Senior Architects, Junior Developers, Executives, and AI Coding Agents
 
@@ -110,7 +110,7 @@ The addon is modularized across seven specialized Lua files plus the TOC manifes
 | **2** | [Database.lua](../Database.lua) | State management, SavedVariables lifecycle, schema normalization, legacy DB and Unknown Zone auto-migration, drop-rate math, query helpers, rank calculations, research rank badge icon mappings, subzone tracking, secret value sanitization, on-demand deferred spell resolution, and demo data sanitization. | `addon:InitDatabase()`, `addon:GetOrCreateMob()`, `addon:RecordLoot()`, `addon:RecordProfessionLoot()`, `addon:RecordSpellCast()`, `addon:RecordImmunity()`, `addon:RecordSubZone()`, `addon:GetMobSubZones()`, `addon:FormatMobLocationString()`, `addon:GetMobData()`, `addon:GetMobResearchRank()` |
 | **3** | [CombatLog.lua](../CombatLog.lua) | Taint-free combat discovery engine. Observes spellcasts, deferred out-of-combat spell resolution, and correlates error notifications to detect school/mechanic immunities without accessing restricted combat logs. | `InferSpellSchool()`, `MatchMechanicByName()`, `addon:ProcessPendingSpellResolutions()`, `AzerothCompendiumCombatListenerFrame` |
 | **4** | [Core.lua](../Core.lua) | Master event listener, battleground inactivity guard (`IsInBattleground()`), creature unit inspector, secret unit token sanitizer, dungeon/instance location resolver, hostile/attackable creature eligibility guard, real-time target death & corpse GUID kill tracking (`UNIT_HEALTH` / `UNIT_FLAGS` with `UnitIsTapDenied` guard), profession harvest correlation, coin transaction parser, and safe spell info resolver. | `addon:IsInBattleground()`, `addon:SanitizeUnitToken()`, `addon:IsUnitDead()`, `addon:TryRecordUnitKill()`, `addon:ResolveSpellInfo()`, `addon:GetSpellName()`, `addon:ProcessLoot()`, `addon:CacheUnit()`, `addon:IsEligibleMobUnit()`, `addon:IdentifyGatheringSpell()`, `addon:GetPlayerLocation()`, `addon:GetNPCIDFromGUID()` |
-| **5** | [Tooltip.lua](../Tooltip.lua) | Dual tooltip layout engine: Dedicated Tri-sidecars (with dynamic Beside or Above/Below screen docking, and Main Tooltip vs Mouse Cursor anchoring) or single merged `GameTooltip` embedding with live modifier detection (`SHIFT`/`CTRL`/`ALT`/`ALWAYS`/`NEVER`), battleground early-exit, predictable API restriction notices, hostile creature filtering, and toggleable first mob encounter discovery placeholders. | `addon:OnTooltipSetUnit()`, `addon:FormatCoinString()`, `addon:UpdateCompanionTooltips()`, `addon:IsEmbeddedLayout()`, `addon:GetTooltipHintText()`, `AzerothCompendiumLootTooltip`, `AzerothCompendiumCombatTooltip`, `AzerothCompendiumProfessionTooltip` |
+| **5** | [Tooltip.lua](../Tooltip.lua) | Dual tooltip layout engine: Dedicated Tri-sidecars (with dynamic Beside or Above/Below screen docking, and Main Tooltip vs Mouse Cursor anchoring) or single merged `GameTooltip` embedding with live modifier detection (`SHIFT`/`CTRL`/`ALT`/`ALWAYS`/`NEVER`), battleground early-exit, toggleable compact 3-line API restriction notices, hostile creature filtering, and toggleable first mob encounter discovery placeholders. | `addon:OnTooltipSetUnit()`, `addon:FormatCoinString()`, `addon:UpdateCompanionTooltips()`, `addon:IsEmbeddedLayout()`, `addon:GetTooltipHintText()`, `AzerothCompendiumLootTooltip`, `AzerothCompendiumCombatTooltip`, `AzerothCompendiumProfessionTooltip` |
 | **6** | [CompendiumWindow.lua](../CompendiumWindow.lua) | Two-pane Pokédex browser (`/acc`). Features live search (by creature, zone, subzone, item, or spell), collapsible Zone tree (with hover tooltips for Bestiary Progression ranks and badge icons), 3D interactive model rendering with mouse drag rotation, tabbed metadata cards, Bestiary Progression Rank display with Blizzard medal/portrait badges, creature sub-location display ("Found in:"), and `LibDBIcon-1.0` / `LibDataBroker-1.1` compatible minimap button. | `addon:CreateCompendiumWindow()`, `addon:ToggleCompendiumWindow()`, `addon:CreateMinimapButton()`, `addon:RegisterDataBrokerLauncher()`, `addon:SetMinimapButtonShown()` |
 | **7** | [Options.lua](../Options.lua) | Blizzard Interface Options integration (`Settings.RegisterCanvasLayoutCategory`), 5-mode activation button selectors (`SHIFT`, `CTRL`, `ALT`, `ALWAYS`, `NEVER`), layout mode buttons (`SIDECAR` vs `EMBEDDED`), anchor point buttons (`BLIZZARD` vs `CURSOR`), sidecar docking selectors (`HORIZONTAL` vs `VERTICAL`), feature and Debug Mode checkboxes, and instance/battleground restriction notice. | `addon:RefreshOptionsHotkeys()`, `addon:RefreshOptionsLayout()`, `addon:OpenOptions()` |
 
@@ -122,10 +122,12 @@ The addon is modularized across seven specialized Lua files plus the TOC manifes
 | [.pkgmeta](../.pkgmeta) | Packaging configuration: specifies zip ignore patterns and binds `manual-changelog` to `CHANGELOG.md`. | BigWigs Packager (`release.sh`) |
 | [CHANGELOG.md](../CHANGELOG.md) | Single source of truth for player-centric release notes. Consumed by BigWigs Packager to publish clean notes on CurseForge. | CurseForge, GitHub Releases, End Users |
 | [.luacheckrc](../.luacheckrc) | Static analysis configuration for LuaCheck defining WoW Classic globals and code quality rules. | GitHub Actions CI (`lint.yml`), `lint.ps1`, Developers |
-| [lint.ps1](../lint.ps1) | Local Windows PowerShell runner that executes or auto-downloads LuaCheck and generates audit reports. | Developers, AI Agents |
-| [deploy.ps1](../deploy.ps1) | Local deployment runner that enforces `lint.ps1` (`luacheck`) as a mandatory pre-deploy gate before copying runtime addon files into the local WoW AddOns directory. | Developers, AI Agents |
+| [lint.ps1](../lint.ps1) | Local Windows PowerShell runner that resolves or auto-downloads `luacheck` and checks the codebase against `.luacheckrc` (`-SaveReport` optional). | Developers, AI Agents |
+| [deploy.ps1](../deploy.ps1) | Local deployment runner that executes `lint.ps1` before copying TOC-listed files into the resolved WoW AddOns directory (`-Flavor`, `-TargetDir`, `-SkipLint`, `-DryRun`). | Developers, AI Agents |
 | [DEPLOYMENT_PIPELINE.md](../DEPLOYMENT_PIPELINE.md) | End-to-end visual sequence documentation for the GitHub Actions -> BigWigs Packager -> CurseForge CDN release pipeline. | Developers, Release Engineers |
-| [.github/workflows/lint.yml](../.github/workflows/lint.yml) | Continuous Integration workflow running `lunarmodules/luacheck@v1` on pushes and PRs. | GitHub Actions CI |
+| [.github/workflows/lint.yml](../.github/workflows/lint.yml) | Continuous Integration workflow running `luacheck .` on pushes (`main`, `feat/**`, `fix/**`, `chore/**`) and pull requests (`main`). | GitHub Actions CI |
+| [.github/workflows/release.yml](../.github/workflows/release.yml) | Automated release packaging workflow running `BigWigsMods/packager@v2` on `v*` tags. | GitHub Actions CI |
+| [LICENSE](../LICENSE) | MIT License (`Copyright (c) 2026 Bryan`). | Players, Distributors |
 
 ---
 
@@ -266,7 +268,7 @@ sequenceDiagram
     BlizzardTT->>Tooltip: HookScript OnTooltipSetUnit (via SafeCall)
     activate Tooltip
     Tooltip->>Tooltip: Early exit if IsInBattleground()
-    Tooltip->>Tooltip: Sanitize unit token (render restriction notice if blocked by secret value)
+    Tooltip->>Tooltip: Sanitize unit token (render 3-line restriction notice if blocked & showRestrictionNotice enabled)
     Tooltip->>Tooltip: Verify attackable enemy creature (IsEligibleMobUnit) & extract NPC ID
     Tooltip->>DB: GetMobData(npcID, currentMapID)
     Note over Tooltip: Early exit if unrecorded and showNewMobTooltip == false
@@ -338,6 +340,7 @@ AzerothCreatureCompendiumDB
 │     ├── showMoney: boolean
 │     ├── showHint: boolean
 │     ├── showNewMobTooltip: boolean
+│     ├── showRestrictionNotice: boolean
 │     ├── showSample: boolean
 │     ├── showMinimap: boolean
 │     ├── trackCombat: boolean
@@ -422,7 +425,7 @@ AzerothCreatureCompendiumDB
 - **Decision:** Rather than building fragile workarounds to circumvent Blizzard's security boundaries, the compendium respects API restrictions cleanly and fails predictably:
   1. **Battleground Inactivity (`addon:IsInBattleground()`):** The addon checks `IsInInstance()` / `GetInstanceInfo()` for `"pvp"` or `"arena"` and exits immediately so it does nothing inside PvP battlegrounds or arenas.
   2. **Defensive Input Sanitization:** `addon:IsSecretValue(val)`, `addon:SafeString(val)`, `addon:SafeNumber(val)`, `addon:SafeBool(val)`, and `addon:SanitizeUnitToken(unit)` validate all values before any `Unit*` C API call or string/table operation.
-  3. **Predictable Tooltip Restriction Notice:** When hovering over a unit whose token or GUID is restricted by a secret value in a dungeon/instance, `Tooltip.lua` hides companion sidecars and appends a clean notice (`"[Compendium] Unable to retrieve information due to WoW API restrictions."`) instead of throwing a Lua error.
+  3. **Predictable Tooltip Restriction Notice:** When hovering over a unit whose token or GUID is restricted by a secret value in a dungeon/instance, `Tooltip.lua` hides companion sidecars and (when `showRestrictionNotice` is enabled, the default) appends a compact 3-line notice (`"[Compendium]"`, `"Unable to retrieve info due to"`, `"WoW API restrictions."`) so the tooltip stays narrow instead of stretching wide. Players can hide this notice in Settings or via `/acc notice`.
   4. **Toggleable Debug Mode (`addon:SafeCall()`):** All event handlers (`Core.lua`, `CombatLog.lua`) and tooltip hooks (`Tooltip.lua`) execute inside `addon:SafeCall()`. In normal player mode (`debugMode == false`, the default), any unexpected API restriction error is caught and suppressed silently. When a developer enables `debugMode` (via `/acc debug` or the Settings checkbox), `SafeCall()` executes directly without `pcall` suppression so real Lua errors and stack traces surface for debugging.
 
 ### 8. Subzone & Local Area Discovery Policy
