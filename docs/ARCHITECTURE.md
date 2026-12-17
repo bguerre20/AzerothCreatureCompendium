@@ -1,7 +1,7 @@
 # Azeroth Creature Compendium - System Architecture
 
 > **Document Version:** 1.0.1  
-> **Target Environment:** World of Warcraft Classic & Forever Beta (Interface: 11506, 11505, 11504, 11503, 11404, 16001)  
+> **Target Environment:** World of Warcraft Classic & Forever (Interface: 11506, 11505, 11504, 11503, 11404, 16001)  
 > **Status:** Active / Production  
 > **Audience:** Senior Architects, Junior Developers, Executives, and AI Coding Agents
 
@@ -122,10 +122,12 @@ The addon is modularized across seven specialized Lua files plus the TOC manifes
 | [.pkgmeta](../.pkgmeta) | Packaging configuration: specifies zip ignore patterns and binds `manual-changelog` to `CHANGELOG.md`. | BigWigs Packager (`release.sh`) |
 | [CHANGELOG.md](../CHANGELOG.md) | Single source of truth for player-centric release notes. Consumed by BigWigs Packager to publish clean notes on CurseForge. | CurseForge, GitHub Releases, End Users |
 | [.luacheckrc](../.luacheckrc) | Static analysis configuration for LuaCheck defining WoW Classic globals and code quality rules. | GitHub Actions CI (`lint.yml`), `lint.ps1`, Developers |
-| [lint.ps1](../lint.ps1) | Local Windows PowerShell runner that executes or auto-downloads LuaCheck and generates audit reports. | Developers, AI Agents |
-| [deploy.ps1](../deploy.ps1) | Local deployment runner that enforces `lint.ps1` (`luacheck`) as a mandatory pre-deploy gate before copying runtime addon files into the local WoW AddOns directory. | Developers, AI Agents |
+| [lint.ps1](../lint.ps1) | Local Windows PowerShell runner that resolves or auto-downloads `luacheck` and checks the codebase against `.luacheckrc` (`-SaveReport` optional). | Developers, AI Agents |
+| [deploy.ps1](../deploy.ps1) | Local deployment runner that executes `lint.ps1` before copying TOC-listed files into the resolved WoW AddOns directory (`-Flavor`, `-TargetDir`, `-SkipLint`, `-DryRun`). | Developers, AI Agents |
 | [DEPLOYMENT_PIPELINE.md](../DEPLOYMENT_PIPELINE.md) | End-to-end visual sequence documentation for the GitHub Actions -> BigWigs Packager -> CurseForge CDN release pipeline. | Developers, Release Engineers |
-| [.github/workflows/lint.yml](../.github/workflows/lint.yml) | Continuous Integration workflow running `lunarmodules/luacheck@v1` on pushes and PRs. | GitHub Actions CI |
+| [.github/workflows/lint.yml](../.github/workflows/lint.yml) | Continuous Integration workflow running `luacheck .` on pushes (`main`, `feat/**`, `fix/**`, `chore/**`) and pull requests (`main`). | GitHub Actions CI |
+| [.github/workflows/release.yml](../.github/workflows/release.yml) | Automated release packaging workflow running `BigWigsMods/packager@v2` on `v*` tags. | GitHub Actions CI |
+| [LICENSE](../LICENSE) | MIT License (`Copyright (c) 2026 Bryan`). | Players, Distributors |
 
 ---
 

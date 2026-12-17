@@ -39,7 +39,7 @@ This repository uses the global **`wow-addon-studio`** plugin pipeline. Activate
 
 ## 🚨 MANDATORY RULE: Architecture & Doc Sync (Definition of Done)
 
-**Every feature, bugfix, or refactoring branch MUST update [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`README.md`](README.md) whenever architectural components or player-facing features are affected—even if the user or issue prompt does not explicitly request it.**
+**Every feature, bugfix, or refactoring branch MUST update [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`README.md`](README.md) whenever architectural components or player-facing features are affected, even if the user or issue prompt does not explicitly request it.**
 
 Before declaring any task complete or submitting a pull request, you **MUST** run through this Architecture Audit checklist:
 
@@ -68,7 +68,7 @@ Before declaring any task complete or submitting a pull request, you **MUST** ru
 - Any corpse or session tracking caches (`lootedCorpseGUIDs`, `harvestedCorpseGUIDs`) must be bounded using a FIFO ring buffer (capped at 400 entries) to prevent memory leaks during extended farming sessions.
 
 ### 4. Zero Absolute Paths in Documentation
-- Never commit absolute local filesystem URIs (e.g. `file:///C:/Users/...` or drive letters) into markdown documents or Lua source files.
+- Never commit absolute local filesystem URIs or drive-letter paths into markdown documents or Lua source files.
 - All file links in documentation must be **repository-relative** (e.g. `[Config.lua](../Config.lua)` or `[ARCHITECTURE.md](docs/ARCHITECTURE.md)`).
 
 ### 5. TOC Manifest Integrity
@@ -108,7 +108,7 @@ Before declaring any task complete or submitting a pull request, you **MUST** ru
 
 1. **Natural Human Tone (Zero "AI Slop"):**
    - ❌ **NO decorative emojis** in headings or bullet points in `README.md`, `CHANGELOG.md`, or CurseForge copy.
-   - ❌ **NO em dashes (`—`)** or exclamation marks (`!`). Use simple punctuation (commas, periods, parentheses).
+   - **NO em dashes** or exclamation marks. Use simple punctuation (commas, periods, parentheses).
    - ❌ **NO marketing fluff or buzzwords** (avoid phrases like *"dynamically observes, catalogs, and indexes"*, *"seamless"*, *"intuitive, scalable"*, *"authentic golden styling"*).
    - ❌ **NO bold marketing lead-ins on `CHANGELOG.md` bullets.** Start changelog bullets directly with a clear verb (`Added ...`, `Fixed ...`, `Simplified ...`) rather than `- **Feature Name:** Verbose explanation...`.
    - ❌ **NO raw Lua error strings** (e.g., `"attempt to perform string conversion..."`) in `CHANGELOG.md`. Describe the fix in plain English from a player's perspective.
