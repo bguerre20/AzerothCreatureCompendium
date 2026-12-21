@@ -140,6 +140,12 @@ function addon:IsSecretValue(val)
             return true
         end
     end
+    if canaccesstable and type(val) == "table" then
+        local ok, accessible = pcall(canaccesstable, val)
+        if ok and not accessible then
+            return true
+        end
+    end
     local okNil, isNil = pcall(function() return val == nil end)
     if not okNil then return true end
     if isNil then return false end
@@ -334,6 +340,12 @@ local function SlashCommandHandler(msg)
     elseif cmd == "debug" or cmd == "debugmode" then
         addon.db.settings.debugMode = not addon.db.settings.debugMode
         addon:Print("Debug mode (show raw Lua errors): %s", addon.db.settings.debugMode and "|cffff8000Enabled|r" or "|cff00ff00Disabled (Safe Mode)|r")
+    elseif cmd == "resolve" or cmd == "resolvenames" or cmd == "names" then
+        if addon.QueueUnresolvedCreatureNames then
+            addon:QueueUnresolvedCreatureNames(true, true)
+        else
+            addon:Print("Creature name resolver is unavailable.")
+        end
     elseif cmd == "max" or cmd == "top" or cmd == "limit" then
         local num = tonumber(param)
         if num and num >= 1 and num <= 25 then
@@ -379,6 +391,7 @@ local function SlashCommandHandler(msg)
         print("  |cffffd100/acc newmob|r - Toggle tooltip info on unrecorded creatures")
         print("  |cffffd100/acc notice|r - Toggle API restriction notice on dungeon/raid tooltips")
         print("  |cffffd100/acc debug|r - Toggle Debug Mode (show raw Lua errors vs fail-safe suppression)")
+        print("  |cffffd100/acc resolve|r - Resolve placeholder dungeon creature names outside instances")
         print("  |cffffd100/acc max <1-25>|r - Max drops shown in tooltip")
         print("  |cffffd100/acc lookup <name>|r - Search recorded creature by name")
         print("  |cffffd100/acc reset confirm|r - Clear all recorded compendium history")

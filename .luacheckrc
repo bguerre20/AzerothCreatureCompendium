@@ -44,6 +44,7 @@ read_globals = {
     "tremove",
     "hooksecurefunc",
     "GetTime",
+    "UNKNOWN",
 
     -- WoW UI & Frame Globals
     "CreateFrame",
@@ -148,9 +149,11 @@ read_globals = {
     "C_CurrencyInfo",
     "C_Timer",
     "C_AddOns",
+    "C_TooltipInfo",
 
     -- Modern & Security Globals
     "issecretvalue",
     "issecrettable",
+    "canaccesstable",
     "InCombatLockdown",
 }

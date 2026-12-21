@@ -472,6 +472,79 @@ function addon:FormatMobLocationString(mob, defaultZoneName)
 end
 
 -- Update creature metadata from unit inspection (target, mouseover, nameplates)
+function addon:IsPlaceholderCreatureName(name)
+    name = self:SafeString(name, nil)
+    if not name or name == "" then
+        return true
+    end
+    return string.find(name, "^Creature %d+$") ~= nil
+end
+
+-- Update placeholder mob names ("Creature <id>") across all recorded zones once resolved out of instance
+function addon:UpdateResolvedCreatureName(npcID, resolvedName)
+    npcID = self:SafeNumber(npcID, nil)
+    resolvedName = self:SafeString(resolvedName, nil)
+    if not npcID or npcID <= 0 or not resolvedName or resolvedName == "" then
+        return 0
+    end
+    if resolvedName == UNKNOWN or resolvedName == "Unknown" or self:IsPlaceholderCreatureName(resolvedName) then
+        return 0
+    end
+
+    self.npcNameCache = self.npcNameCache or {}
+    self.npcNameCache[npcID] = resolvedName
+
+    if self.unitMetaCache and self.unitMetaCache[npcID] then
+        self.unitMetaCache[npcID].name = resolvedName
+    end
+
+    if not self.db or not self.db.zones then
+        return 0
+    end
+
+    local updatedCount = 0
+    for _, zone in pairs(self.db.zones) do
+        local mob = zone and zone.mobs and zone.mobs[npcID]
+        if mob and self:IsPlaceholderCreatureName(mob.name) then
+            mob.name = resolvedName
+            updatedCount = updatedCount + 1
+        end
+    end
+    return updatedCount
+end
+
+-- Collect unique NPC IDs that still have placeholder "Creature <id>" names (repairing any already in npcNameCache)
+function addon:GetUnresolvedCreatureIDs()
+    if not self.db or not self.db.zones then
+        return {}, 0
+    end
+
+    local seen = {}
+    local unresolved = {}
+    local repairedFromCache = 0
+
+    for _, zone in pairs(self.db.zones) do
+        for npcID, mob in pairs(zone.mobs or {}) do
+            local safeID = self:SafeNumber(npcID, nil)
+            if safeID and safeID > 0 and mob and self:IsPlaceholderCreatureName(mob.name) and not seen[safeID] then
+                seen[safeID] = true
+                local cached = self.npcNameCache and self:SafeString(self.npcNameCache[safeID], nil)
+                if cached and cached ~= "" and cached ~= UNKNOWN and cached ~= "Unknown" and not self:IsPlaceholderCreatureName(cached) then
+                    local updated = self:UpdateResolvedCreatureName(safeID, cached)
+                    if updated > 0 then
+                        repairedFromCache = repairedFromCache + 1
+                    end
+                else
+                    table.insert(unresolved, safeID)
+                end
+            end
+        end
+    end
+
+    table.sort(unresolved)
+    return unresolved, repairedFromCache
+end
+
 function addon:UpdateUnitMeta(npcID, mapID, zoneName, mobName, level, classification, creatureType, coords, subZone)
     classification = self:SafeString(classification, nil)
     creatureType = self:SafeString(creatureType, nil)

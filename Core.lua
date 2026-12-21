@@ -17,6 +17,17 @@ addon.killHistoryList = {}
 addon.activeGatherCast = nil
 addon.recentProfessionHarvest = nil
 addon.isProcessingLoot = false
+addon.nameResolveQueue = {}
+addon.nameResolveQueuedSet = {}
+addon.nameResolveAttempts = {}
+addon.nameResolveToken = 0
+addon.nameResolveRunning = false
+addon.nameResolveSessionResolved = 0
+addon.nameResolveVerbose = false
+
+local RESOLVE_BATCH_SIZE = 10
+local RESOLVE_TICK_DELAY = 0.75
+local RESOLVE_MAX_ATTEMPTS = 3
 
 -- Known gathering spell IDs (Classic / Retail)
 addon.GATHER_SPELL_IDS = {
@@ -80,6 +91,256 @@ function addon:IsInBattleground()
         end
     end
     return false
+end
+
+-- Check whether the player is currently inside any dungeon, raid, scenario, or PvP instance
+function addon:IsInAnyInstance()
+    if IsInInstance then
+        local ok, inInst, instType = pcall(IsInInstance)
+        if ok then
+            if self:SafeBool(inInst, false) then
+                return true
+            end
+            local safeType = self:SafeString(instType, "none")
+            if safeType and safeType ~= "none" then
+                return true
+            end
+        end
+    end
+    if GetInstanceInfo then
+        local ok, _, instType = pcall(GetInstanceInfo)
+        if ok then
+            local safeType = self:SafeString(instType, "none")
+            if safeType and safeType ~= "none" then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+-- Query the WoW client creature cache for a localized creature name by NPC ID (strictly out-of-instance & out-of-combat)
+function addon:QueryCreatureNameByID(npcID)
+    npcID = self:SafeNumber(npcID, nil)
+    if not npcID or npcID <= 0 then return nil end
+    if self:IsInBattleground() or self:IsInAnyInstance() then return nil end
+    if InCombatLockdown and InCombatLockdown() then return nil end
+
+    local link = string.format("unit:Creature-0-0-0-0-%d-0", npcID)
+
+    -- 1. Modern / WoW Forever engine (C_TooltipInfo)
+    if C_TooltipInfo and C_TooltipInfo.GetHyperlink then
+        local ok, info = pcall(C_TooltipInfo.GetHyperlink, link)
+        if ok and info and not self:IsSecretValue(info) and type(info) == "table" then
+            local lines = info.lines
+            if lines and not self:IsSecretValue(lines) and type(lines) == "table" then
+                local line1 = lines[1]
+                if line1 and not self:IsSecretValue(line1) and type(line1) == "table" then
+                    local name = self:SafeString(line1.leftText, nil)
+                    if name and name ~= "" and name ~= UNKNOWN and name ~= "Unknown" and not self:IsPlaceholderCreatureName(name) then
+                        return name
+                    end
+                end
+            end
+        end
+        return nil
+    end
+
+    -- 2. Classic Era 1.15 fallback using a private hidden scanning tooltip (never modifies GameTooltip)
+    if not self.creatureScanTooltip then
+        local tip = CreateFrame("GameTooltip", "AzerothCompendiumScanTooltip", UIParent, "GameTooltipTemplate")
+        tip:SetOwner(WorldFrame, "ANCHOR_NONE")
+        self.creatureScanTooltip = tip
+    end
+
+    local scanTip = self.creatureScanTooltip
+    scanTip:SetOwner(WorldFrame, "ANCHOR_NONE")
+    scanTip:ClearLines()
+    local okSet = pcall(scanTip.SetHyperlink, scanTip, link)
+    local resolved = nil
+    if okSet then
+        local left1 = _G["AzerothCompendiumScanTooltipTextLeft1"]
+        if left1 and left1.GetText then
+            local okText, rawText = pcall(left1.GetText, left1)
+            if okText then
+                local name = self:SafeString(rawText, nil)
+                if name and name ~= "" and name ~= UNKNOWN and name ~= "Unknown" and not self:IsPlaceholderCreatureName(name) then
+                    resolved = name
+                end
+            end
+        end
+    end
+    scanTip:Hide()
+    return resolved
+end
+
+-- Stop any in-flight deferred creature name resolution timer cleanly
+function addon:StopCreatureNameResolver()
+    self.nameResolveToken = (self.nameResolveToken or 0) + 1
+    self.nameResolveRunning = false
+end
+
+-- Process one throttled batch of unresolved creature IDs with async client cache-priming retries
+function addon:ProcessCreatureNameResolveTick(token)
+    if token ~= self.nameResolveToken then
+        return
+    end
+
+    if self:IsInBattleground() or self:IsInAnyInstance() or (InCombatLockdown and InCombatLockdown()) then
+        self.nameResolveRunning = false
+        if self.nameResolveVerbose then
+            self.nameResolveVerbose = false
+            self:Print("Paused creature name lookup while in combat or an instance.")
+        end
+        return
+    end
+
+    local resolvedThisTick = 0
+    local retryBatch = {}
+    local processed = 0
+
+    while processed < RESOLVE_BATCH_SIZE and #self.nameResolveQueue > 0 do
+        local npcID = table.remove(self.nameResolveQueue, 1)
+        self.nameResolveQueuedSet[npcID] = nil
+        processed = processed + 1
+
+        local name = self:QueryCreatureNameByID(npcID)
+        if name then
+            local updated = self:UpdateResolvedCreatureName(npcID, name)
+            if updated > 0 then
+                resolvedThisTick = resolvedThisTick + 1
+                self.nameResolveSessionResolved = (self.nameResolveSessionResolved or 0) + 1
+            end
+            self.nameResolveAttempts[npcID] = nil
+        else
+            local attempts = (self.nameResolveAttempts[npcID] or 0) + 1
+            self.nameResolveAttempts[npcID] = attempts
+            if attempts < RESOLVE_MAX_ATTEMPTS then
+                table.insert(retryBatch, npcID)
+            end
+        end
+    end
+
+    for _, retryID in ipairs(retryBatch) do
+        if not self.nameResolveQueuedSet[retryID] then
+            self.nameResolveQueuedSet[retryID] = true
+            table.insert(self.nameResolveQueue, retryID)
+        end
+    end
+
+    if resolvedThisTick > 0 and self.browserWindow and self.browserWindow:IsShown() and self.RefreshTreeList then
+        self:RefreshTreeList()
+    end
+
+    if #self.nameResolveQueue > 0 then
+        if C_Timer and C_Timer.After then
+            C_Timer.After(RESOLVE_TICK_DELAY, function()
+                addon:SafeCall(addon.ProcessCreatureNameResolveTick, addon, token)
+            end)
+        else
+            self.nameResolveRunning = false
+        end
+    else
+        self.nameResolveRunning = false
+        if self.nameResolveVerbose then
+            local totalResolved = self.nameResolveSessionResolved or 0
+            self.nameResolveVerbose = false
+            self.nameResolveSessionResolved = 0
+            if totalResolved > 0 then
+                self:Print("Resolved |cffffd100%d|r creature %s.", totalResolved, totalResolved == 1 and "name" or "names")
+            else
+                self:Print("No placeholder creature names could be resolved right now.")
+            end
+        end
+    end
+end
+
+-- Queue any placeholder "Creature <id>" entries in SavedVariables for out-of-instance client cache lookup
+function addon:QueueUnresolvedCreatureNames(verbose, resetAttempts)
+    if not self.db or not self.db.zones then return end
+
+    if self:IsInBattleground() then
+        if verbose then
+            self:Print("Creature name lookup is inactive inside battlegrounds and arenas.")
+        end
+        return
+    end
+
+    if self:IsInAnyInstance() then
+        if verbose then
+            self:Print("Step outside the dungeon or raid instance to resolve placeholder creature names.")
+        end
+        return
+    end
+
+    if InCombatLockdown and InCombatLockdown() then
+        if verbose then
+            self:Print("Leave combat before resolving placeholder creature names.")
+        end
+        return
+    end
+
+    if resetAttempts or verbose then
+        wipe(self.nameResolveAttempts)
+    end
+
+    local unresolved, repairedFromCache = self:GetUnresolvedCreatureIDs()
+    if repairedFromCache > 0 and self.browserWindow and self.browserWindow:IsShown() and self.RefreshTreeList then
+        self:RefreshTreeList()
+    end
+
+    if #unresolved == 0 then
+        if verbose then
+            if repairedFromCache > 0 then
+                self:Print("Resolved |cffffd100%d|r creature %s from cache.", repairedFromCache, repairedFromCache == 1 and "name" or "names")
+            else
+                self:Print("All recorded creatures already have names.")
+            end
+        end
+        return
+    end
+
+    local newlyQueued = 0
+    for _, npcID in ipairs(unresolved) do
+        if not self.nameResolveQueuedSet[npcID] and (self.nameResolveAttempts[npcID] or 0) < RESOLVE_MAX_ATTEMPTS then
+            self.nameResolveQueuedSet[npcID] = true
+            table.insert(self.nameResolveQueue, npcID)
+            newlyQueued = newlyQueued + 1
+        end
+    end
+
+    if #self.nameResolveQueue == 0 then
+        if verbose then
+            if repairedFromCache > 0 then
+                self:Print("Resolved |cffffd100%d|r creature %s from cache.", repairedFromCache, repairedFromCache == 1 and "name" or "names")
+            else
+                self:Print("No remaining placeholder creature IDs to retry right now.")
+            end
+        end
+        return
+    end
+
+    if verbose then
+        self.nameResolveVerbose = true
+        self.nameResolveSessionResolved = repairedFromCache
+        self:Print("Resolving |cffffd100%d|r placeholder creature %s...", #self.nameResolveQueue, #self.nameResolveQueue == 1 and "name" or "names")
+    elseif newlyQueued == 0 and self.nameResolveRunning then
+        return
+    end
+
+    if not self.nameResolveRunning then
+        self.nameResolveRunning = true
+        self.nameResolveToken = (self.nameResolveToken or 0) + 1
+        local token = self.nameResolveToken
+        local initialDelay = verbose and 0.1 or 1.0
+        if C_Timer and C_Timer.After then
+            C_Timer.After(initialDelay, function()
+                addon:SafeCall(addon.ProcessCreatureNameResolveTick, addon, token)
+            end)
+        else
+            self:ProcessCreatureNameResolveTick(token)
+        end
+    end
 end
 
 -- Safe spell name and texture resolver supporting modern C_Spell and classic GetSpellInfo
@@ -642,6 +903,10 @@ eventFrame:RegisterEvent("UNIT_HEALTH")
 eventFrame:RegisterEvent("UNIT_FLAGS")
 eventFrame:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
 eventFrame:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+eventFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+eventFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
+eventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
 
 local isLoaded = false
 
@@ -658,6 +923,31 @@ local function HandleCoreEvent(event, ...)
 
     -- Do nothing inside PvP Battlegrounds and Arenas
     if addon:IsInBattleground() then
+        addon:StopCreatureNameResolver()
+        return
+    end
+
+    if event == "PLAYER_ENTERING_WORLD" then
+        if addon:IsInAnyInstance() then
+            addon:StopCreatureNameResolver()
+        else
+            addon:QueueUnresolvedCreatureNames(false, true)
+        end
+        return
+    elseif event == "ZONE_CHANGED_NEW_AREA" then
+        if addon:IsInAnyInstance() then
+            addon:StopCreatureNameResolver()
+        else
+            addon:QueueUnresolvedCreatureNames(false, false)
+        end
+        return
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        addon:StopCreatureNameResolver()
+        return
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        if not addon:IsInAnyInstance() and #addon.nameResolveQueue > 0 then
+            addon:QueueUnresolvedCreatureNames(false, false)
+        end
         return
     end
 

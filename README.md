@@ -47,6 +47,7 @@
   - **Combat & Abilities Tab:** Lists recorded immunities and spells cast by the creature. Hover over any spell to view its Blizzard spell tooltip.
   - **Professions Tab:** Lists corpse gathering yields for Skinning, Mining, Herbalism, and Engineering.
 - **Search Filter:** Filter the compendium by zone, subzone, creature name, spell, loot item, or profession material.
+- **Post-Dungeon Name Resolution:** Creatures looted while Blizzard API restrictions hide unit names inside dungeons are temporarily saved as `Creature <ID>` and automatically resolved to their real localized names once you step outside the instance (or on demand with `/acc resolve`).
 
 ### 3. Minimap Button
 - **Left-Click:** Open the Compendium window.
@@ -75,6 +76,7 @@ Use `/acc`, `/compendium`, `/pokedex`, or the legacy aliases `/bgl` and `/bgloot
 | `/acc newmob` | Toggle tooltip info on unrecorded creatures |
 | `/acc notice` | Toggle the API restriction notice on dungeon and raid tooltips |
 | `/acc debug` | Toggle debug mode (show raw Lua errors vs fail-safe suppression) |
+| `/acc resolve` | Resolve placeholder dungeon creature names while outside an instance |
 | `/acc max <1-25>` | Set the maximum number of items shown in tooltips |
 | `/acc lookup <name>` | Search for a recorded creature in chat |
 | `/acc reset confirm` | Clear all recorded compendium data |

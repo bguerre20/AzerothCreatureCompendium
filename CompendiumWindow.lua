@@ -1217,6 +1217,9 @@ function addon:ToggleCompendiumWindow()
             self:UpdateSortButtons()
         end
         self:RefreshTreeList()
+        if self.QueueUnresolvedCreatureNames then
+            self:QueueUnresolvedCreatureNames(false, false)
+        end
     end
 end
 
