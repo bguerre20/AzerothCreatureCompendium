@@ -1,9 +1,9 @@
 --[[
     Azeroth Creature Compendium - CompendiumWindow.lua
     Authentic Classic 1.15 Bronze/Copper Two-Pane Pokédex Window:
-    - Left Pane: Searchable Zone and Creature registry tree
+    - Left Pane: Searchable & sortable Zone and Creature registry tree with creature levels
     - Right Pane: Creature Pokédex Card with interactive 3D model,
-      metadata, and dedicated [Combat & Abilities] and [Loot Table] tabs!
+      metadata, and dedicated [Loot Table], [Combat & Abilities], and [Professions] tabs!
     - Draggable Minimap Button with dynamic HUD scaling.
 ]]
 
@@ -11,22 +11,143 @@ local _, addon = ...
 
 -- State tracking
 addon.zoneExpanded = {}
-addon.selectedTab = "COMBAT" -- "COMBAT", "LOOT", or "PROFESSIONS"
+addon.selectedTab = "LOOT" -- "LOOT", "COMBAT", or "PROFESSIONS"
 addon.searchText = ""
 
 local ROW_HEIGHT = 24
-local NUM_LEFT_ROWS = 17
+local NUM_LEFT_ROWS = 18
 local NUM_RIGHT_ROWS = 8
 local RIGHT_ROW_HEIGHT = 28
+
+local function ApplySmallButtonFont(btn)
+    if not btn then return end
+    if GameFontNormalSmall then
+        btn:SetNormalFontObject(GameFontNormalSmall)
+    end
+    if GameFontHighlightSmall then
+        btn:SetHighlightFontObject(GameFontHighlightSmall)
+    end
+    if GameFontDisableSmall then
+        btn:SetDisabledFontObject(GameFontDisableSmall)
+    end
+    local fs = btn:GetFontString()
+    if fs and GameFontNormalSmall then
+        fs:SetFontObject(GameFontNormalSmall)
+    end
+end
+
+local function PlayTabSound()
+    if PlaySound and SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB then
+        PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
+    end
+end
+
+local function GetBrowserSortState()
+    local s = addon.db and addon.db.settings
+    local sortBy = (s and s.browserSortBy) or addon.browserSortBy or "ZONE"
+    if sortBy ~= "ZONE" and sortBy ~= "LEVEL" and sortBy ~= "KILLS" then
+        sortBy = "ZONE"
+    end
+    local sortAsc
+    if s and s.browserSortAsc ~= nil then
+        sortAsc = s.browserSortAsc and true or false
+    elseif addon.browserSortAsc ~= nil then
+        sortAsc = addon.browserSortAsc and true or false
+    else
+        sortAsc = true
+    end
+    return sortBy, sortAsc
+end
+
+local function SetBrowserSortState(mode)
+    if mode ~= "ZONE" and mode ~= "LEVEL" and mode ~= "KILLS" then
+        mode = "ZONE"
+    end
+    local currentMode, currentAsc = GetBrowserSortState()
+    local newAsc
+    if currentMode == mode then
+        newAsc = not currentAsc
+    elseif mode == "KILLS" then
+        newAsc = false -- Highest kill count first by default
+    else
+        newAsc = true  -- A-Z for Zone, lowest-to-highest for Level
+    end
+
+    addon.browserSortBy = mode
+    addon.browserSortAsc = newAsc
+    if addon.db and addon.db.settings then
+        addon.db.settings.browserSortBy = mode
+        addon.db.settings.browserSortAsc = newAsc
+    end
+end
+
+local function GetMobSortLevels(mob)
+    if not mob then return nil, nil end
+    local minLvl = addon:SafeNumber(mob.minLevel, nil)
+    local maxLvl = addon:SafeNumber(mob.maxLevel, nil)
+    if not minLvl or minLvl <= 0 then
+        minLvl = nil
+    end
+    if not maxLvl or maxLvl <= 0 then
+        maxLvl = minLvl
+    end
+    if not minLvl and maxLvl then
+        minLvl = maxLvl
+    end
+    return minLvl, maxLvl
+end
+
+local function FormatMobLevelPrefix(mob)
+    local minLvl, maxLvl = GetMobSortLevels(mob)
+    if minLvl then
+        if maxLvl and maxLvl > minLvl then
+            return string.format("|cffb0b0b0[%d-%d]|r ", minLvl, maxLvl)
+        end
+        return string.format("|cffb0b0b0[%d]|r ", minLvl)
+    end
+    if mob and mob.classification == "worldboss" then
+        return "|cffff2020[??]|r "
+    end
+    return "|cff888888[??]|r "
+end
+
+local function GetMobTotalLoots(mob)
+    if not mob then return 0 end
+    local loots = (mob.loot and mob.loot.totalLoots) or mob.totalLoots or 0
+    return addon:SafeNumber(loots, 0) or 0
+end
+
+local function CompareMobsAlphabetical(a, b)
+    local aName = string.lower((a and a.name) or "")
+    local bName = string.lower((b and b.name) or "")
+    if aName ~= bName then
+        return aName < bName
+    end
+    return (addon:SafeNumber(a and a.npcID, 0) or 0) < (addon:SafeNumber(b and b.npcID, 0) or 0)
+end
 
 -------------------------------------------------------------------------------
 -- 1. Main Pokédex Browser Window
 -------------------------------------------------------------------------------
+function addon:UpdateSortButtons()
+    if not self.sortButtons then return end
+    local activeMode, activeAsc = GetBrowserSortState()
+    local arrow = activeAsc and "^" or "v"
+    for _, btn in ipairs(self.sortButtons) do
+        local cfg = btn.sortCfg
+        if cfg.mode == activeMode then
+            btn:SetText(string.format("|cffffd100%s %s|r", cfg.label, arrow))
+        else
+            btn:SetText(string.format("|cffffffff%s|r", cfg.label))
+        end
+    end
+end
+
 function addon:CreateCompendiumWindow()
     if self.browserWindow then return self.browserWindow end
 
     local frame = CreateFrame("Frame", "AzerothCompendiumFrame", UIParent, "ButtonFrameTemplate")
-    frame:SetSize(780, 560)
+    frame:SetSize(800, 560)
     frame:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
     frame:SetFrameStrata("HIGH")
     frame:SetClampedToScreen(true)
@@ -97,15 +218,71 @@ function addon:CreateCompendiumWindow()
     self.toggleAllBtn = toggleAllBtn
 
     ---------------------------------------------------------------------------
-    -- LEFT PANE: Creature Registry List (Width ~260px)
+    -- LEFT PANE: Creature Registry List (Width ~284px)
     ---------------------------------------------------------------------------
     local leftInset = CreateFrame("Frame", nil, frame, "InsetFrameTemplate")
     leftInset:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -56)
     leftInset:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 12, 14)
-    leftInset:SetWidth(260)
+    leftInset:SetWidth(284)
+
+    -- Compact Sort Bar (Taint-Free Native Buttons)
+    local sortLabel = leftInset:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    sortLabel:SetPoint("TOPLEFT", leftInset, "TOPLEFT", 8, -10)
+    sortLabel:SetTextColor(0.78, 0.63, 0.42, 1)
+    sortLabel:SetText("Sort:")
+
+    local sortButtons = {}
+    local sortConfigs = {
+        { mode = "ZONE",  label = "Zone",  width = 72, ascDesc = "A to Z",       descDesc = "Z to A",        scope = "zones alphabetically" },
+        { mode = "LEVEL", label = "Level", width = 74, ascDesc = "low to high",  descDesc = "high to low",   scope = "creatures in each zone by level" },
+        { mode = "KILLS", label = "Kills", width = 74, ascDesc = "lowest first", descDesc = "highest first", scope = "creatures in each zone by kill count" },
+    }
+
+    for idx, cfg in ipairs(sortConfigs) do
+        local sBtn = CreateFrame("Button", nil, leftInset, "UIPanelButtonTemplate")
+        sBtn:SetSize(cfg.width, 20)
+        ApplySmallButtonFont(sBtn)
+        if idx == 1 then
+            sBtn:SetPoint("LEFT", sortLabel, "RIGHT", 6, 0)
+        else
+            sBtn:SetPoint("LEFT", sortButtons[idx - 1], "RIGHT", 4, 0)
+        end
+        sBtn.sortCfg = cfg
+        sBtn:SetScript("OnClick", function()
+            SetBrowserSortState(cfg.mode)
+            PlayTabSound()
+            addon:UpdateSortButtons()
+            addon:RefreshTreeList()
+        end)
+        sBtn:SetScript("OnEnter", function(btn)
+            local activeMode, activeAsc = GetBrowserSortState()
+            GameTooltip:SetOwner(btn, "ANCHOR_TOP")
+            GameTooltip:SetText("Sort by " .. cfg.label, 1, 0.82, 0)
+            if activeMode == cfg.mode then
+                local dirText = activeAsc and cfg.ascDesc or cfg.descDesc
+                GameTooltip:AddLine(string.format("Sorting %s (%s).", cfg.scope, dirText), 1, 1, 1, true)
+                GameTooltip:AddLine("Click again to reverse direction.", 0.78, 0.63, 0.42)
+            else
+                GameTooltip:AddLine(string.format("Sort %s.", cfg.scope), 1, 1, 1, true)
+            end
+            GameTooltip:Show()
+        end)
+        sBtn:SetScript("OnLeave", function()
+            GameTooltip:Hide()
+        end)
+        sortButtons[idx] = sBtn
+    end
+    self.sortButtons = sortButtons
+    self:UpdateSortButtons()
+
+    local sortDivider = leftInset:CreateLine()
+    sortDivider:SetColorTexture(0.35, 0.30, 0.22, 0.75)
+    sortDivider:SetStartPoint("TOPLEFT", leftInset, "TOPLEFT", 6, -30)
+    sortDivider:SetEndPoint("TOPRIGHT", leftInset, "TOPRIGHT", -6, -30)
+    sortDivider:SetThickness(1)
 
     local leftScroll = CreateFrame("ScrollFrame", "AzerothCompendiumLeftScrollFrame", leftInset, "FauxScrollFrameTemplate")
-    leftScroll:SetPoint("TOPLEFT", leftInset, "TOPLEFT", 4, -4)
+    leftScroll:SetPoint("TOPLEFT", leftInset, "TOPLEFT", 4, -34)
     leftScroll:SetPoint("BOTTOMRIGHT", leftInset, "BOTTOMRIGHT", -26, 4)
     leftScroll:SetScript("OnVerticalScroll", function(scroll, offset)
         FauxScrollFrame_OnVerticalScroll(scroll, offset, ROW_HEIGHT, function()
@@ -137,13 +314,16 @@ function addon:CreateCompendiumWindow()
         row.icon:SetSize(14, 14)
         row.icon:SetPoint("LEFT", row, "LEFT", 6, 0)
 
-        row.title = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-        row.title:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
-        row.title:SetJustifyH("LEFT")
-
         row.value = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
         row.value:SetPoint("RIGHT", row, "RIGHT", -6, 0)
         row.value:SetJustifyH("RIGHT")
+        row.value:SetWordWrap(false)
+
+        row.title = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+        row.title:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
+        row.title:SetPoint("RIGHT", row.value, "LEFT", -6, 0)
+        row.title:SetJustifyH("LEFT")
+        row.title:SetWordWrap(false)
 
         row:SetScript("OnClick", function(btn)
             local data = btn.data
@@ -190,6 +370,15 @@ function addon:CreateCompendiumWindow()
                     GameTooltip:AddLine(table.concat(details, "  ·  "), 1, 1, 1)
                 end
 
+                GameTooltip:Show()
+            elseif data and data.type == "MOB" and data.mob then
+                local mob = data.mob
+                local minLvl, maxLvl = GetMobSortLevels(mob)
+                local lvlText = minLvl and ((maxLvl and maxLvl > minLvl) and (minLvl .. "-" .. maxLvl) or tostring(minLvl)) or "??"
+                GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+                GameTooltip:SetText(data.name or ("Creature " .. tostring(data.id)), 1, 0.82, 0)
+                GameTooltip:AddLine(string.format("Level %s %s", lvlText, mob.creatureType or "Creature"), 1, 1, 1)
+                GameTooltip:AddLine(string.format("Kills: %d  |  Loots: %d", mob.kills or 0, GetMobTotalLoots(mob)), 0.78, 0.63, 0.42)
                 GameTooltip:Show()
             end
         end)
@@ -321,67 +510,70 @@ function addon:CreateCompendiumWindow()
     headerDivider:SetEndPoint("TOPRIGHT", mobCard, "TOPRIGHT", -12, -130)
     headerDivider:SetThickness(1)
 
-    -- Tab Switcher Buttons (Authentic Bronze Style)
-    local tabCombat = CreateFrame("Button", nil, mobCard, "UIPanelButtonTemplate")
-    tabCombat:SetPoint("TOPLEFT", modelContainer, "BOTTOMLEFT", 0, -26)
-    tabCombat:SetSize(145, 24)
-    tabCombat:SetText("|cffffd100Combat & Abilities|r")
-    tabCombat:Show()
-
+    -- Tab Switcher Buttons (Authentic Bronze Style: Loot Table first & default)
     local tabLoot = CreateFrame("Button", nil, mobCard, "UIPanelButtonTemplate")
-    tabLoot:SetPoint("LEFT", tabCombat, "RIGHT", 6, 0)
+    tabLoot:SetPoint("TOPLEFT", modelContainer, "BOTTOMLEFT", 0, -26)
     tabLoot:SetSize(110, 24)
-    tabLoot:SetText("|cffffffffLoot Table|r")
+    tabLoot:SetText("|cffffd100Loot Table|r")
     tabLoot:Show()
 
+    local tabCombat = CreateFrame("Button", nil, mobCard, "UIPanelButtonTemplate")
+    tabCombat:SetPoint("LEFT", tabLoot, "RIGHT", 6, 0)
+    tabCombat:SetSize(145, 24)
+    tabCombat:SetText("|cffffffffCombat & Abilities|r")
+    tabCombat:Show()
+
     local tabProfessions = CreateFrame("Button", nil, mobCard, "UIPanelButtonTemplate")
-    tabProfessions:SetPoint("LEFT", tabLoot, "RIGHT", 6, 0)
+    tabProfessions:SetPoint("LEFT", tabCombat, "RIGHT", 6, 0)
     tabProfessions:SetSize(115, 24)
     tabProfessions:SetText("|cffffffffProfessions|r")
     tabProfessions:Show()
 
     local function UpdateTabHighlight()
         if addon.selectedTab == "COMBAT" then
-            tabCombat:SetText("|cffffd100Combat & Abilities|r")
             tabLoot:SetText("|cffffffffLoot Table|r")
+            tabCombat:SetText("|cffffd100Combat & Abilities|r")
             tabProfessions:SetText("|cffffffffProfessions|r")
         elseif addon.selectedTab == "LOOT" then
-            tabCombat:SetText("|cffffffffCombat & Abilities|r")
             tabLoot:SetText("|cffffd100Loot Table|r")
+            tabCombat:SetText("|cffffffffCombat & Abilities|r")
             tabProfessions:SetText("|cffffffffProfessions|r")
         elseif addon.selectedTab == "PROFESSIONS" then
-            tabCombat:SetText("|cffffffffCombat & Abilities|r")
             tabLoot:SetText("|cffffffffLoot Table|r")
+            tabCombat:SetText("|cffffffffCombat & Abilities|r")
             tabProfessions:SetText("|cffffd100Professions|r")
         end
     end
 
-    tabCombat:SetScript("OnClick", function()
-        addon.selectedTab = "COMBAT"
+    tabLoot:SetScript("OnClick", function()
+        addon.selectedTab = "LOOT"
+        PlayTabSound()
         UpdateTabHighlight()
         addon:RefreshSelectedMobCard()
     end)
 
-    tabLoot:SetScript("OnClick", function()
-        addon.selectedTab = "LOOT"
+    tabCombat:SetScript("OnClick", function()
+        addon.selectedTab = "COMBAT"
+        PlayTabSound()
         UpdateTabHighlight()
         addon:RefreshSelectedMobCard()
     end)
 
     tabProfessions:SetScript("OnClick", function()
         addon.selectedTab = "PROFESSIONS"
+        PlayTabSound()
         UpdateTabHighlight()
         addon:RefreshSelectedMobCard()
     end)
 
-    self.tabCombatBtn = tabCombat
     self.tabLootBtn = tabLoot
+    self.tabCombatBtn = tabCombat
     self.tabProfessionsBtn = tabProfessions
     self.UpdateTabHighlight = UpdateTabHighlight
 
     -- Sub-header inside Card (Immunities summary / coin info)
     local cardSubHeader = mobCard:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    cardSubHeader:SetPoint("TOPLEFT", tabCombat, "BOTTOMLEFT", 2, -10)
+    cardSubHeader:SetPoint("TOPLEFT", tabLoot, "BOTTOMLEFT", 2, -10)
     cardSubHeader:SetJustifyH("LEFT")
     self.cardSubHeader = cardSubHeader
 
@@ -474,11 +666,23 @@ function addon:BuildTreeList()
     local totalItems = 0
     local totalSpells = 0
 
+    local sortBy, sortAsc = GetBrowserSortState()
+
     local sortedZones = {}
     for mapID, zone in pairs(self.db.zones or {}) do
         table.insert(sortedZones, { id = mapID, name = zone.name or "Zone", mobs = zone.mobs or {} })
     end
-    table.sort(sortedZones, function(a, b) return a.name < b.name end)
+    table.sort(sortedZones, function(a, b)
+        local aName = string.lower(a.name or "")
+        local bName = string.lower(b.name or "")
+        if aName ~= bName then
+            if sortBy == "ZONE" and not sortAsc then
+                return aName > bName
+            end
+            return aName < bName
+        end
+        return (a.id or 0) < (b.id or 0)
+    end)
 
     for _, zone in ipairs(sortedZones) do
         totalZones = totalZones + 1
@@ -486,7 +690,47 @@ function addon:BuildTreeList()
         for _, mob in pairs(zone.mobs) do
             table.insert(zoneMobs, mob)
         end
-        table.sort(zoneMobs, function(a, b) return (a.name or "") < (b.name or "") end)
+        table.sort(zoneMobs, function(a, b)
+            if sortBy == "LEVEL" then
+                local aMin, aMax = GetMobSortLevels(a)
+                local bMin, bMax = GetMobSortLevels(b)
+                -- Always keep unknown/unrecorded levels at the bottom
+                if aMin == nil and bMin == nil then
+                    return CompareMobsAlphabetical(a, b)
+                elseif aMin == nil then
+                    return false
+                elseif bMin == nil then
+                    return true
+                end
+                if sortAsc then
+                    if aMin ~= bMin then return aMin < bMin end
+                    if aMax ~= bMax then return aMax < bMax end
+                else
+                    if aMax ~= bMax then return aMax > bMax end
+                    if aMin ~= bMin then return aMin > bMin end
+                end
+                return CompareMobsAlphabetical(a, b)
+            elseif sortBy == "KILLS" then
+                local aKills = addon:SafeNumber(a and a.kills, 0) or 0
+                local bKills = addon:SafeNumber(b and b.kills, 0) or 0
+                if aKills ~= bKills then
+                    if sortAsc then
+                        return aKills < bKills
+                    end
+                    return aKills > bKills
+                end
+                local aLoots = GetMobTotalLoots(a)
+                local bLoots = GetMobTotalLoots(b)
+                if aLoots ~= bLoots then
+                    if sortAsc then
+                        return aLoots < bLoots
+                    end
+                    return aLoots > bLoots
+                end
+                return CompareMobsAlphabetical(a, b)
+            end
+            return CompareMobsAlphabetical(a, b)
+        end)
 
         local zoneMatches = (query == "" or string.find(string.lower(zone.name or ""), query, 1, true))
 
@@ -621,16 +865,20 @@ function addon:UpdateTreeListRows()
             row.data = data
 
             if data.type == "ZONE" then
+                row.icon:ClearAllPoints()
                 row.icon:SetTexture(data.expanded and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
                 row.icon:SetSize(14, 14)
                 row.icon:SetPoint("LEFT", row, "LEFT", 6, 0)
 
-                row.title:SetText(string.format("|cffffd100%s|r", data.name))
-                row.title:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
                 row.value:SetText(string.format("|cffc7a16b(%d)|r", data.count))
+                row.title:ClearAllPoints()
+                row.title:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
+                row.title:SetPoint("RIGHT", row.value, "LEFT", -6, 0)
+                row.title:SetText(string.format("|cffffd100%s|r", data.name))
                 row.selectTex:Hide()
 
             elseif data.type == "MOB" then
+                row.icon:ClearAllPoints()
                 row.icon:SetTexture("Interface\\TargetingFrame\\UI-TargetingFrame-Skull")
                 row.icon:SetSize(12, 12)
                 row.icon:SetPoint("LEFT", row, "LEFT", 22, 0)
@@ -640,13 +888,6 @@ function addon:UpdateTreeListRows()
                 local isEliteMob = (mob.classification == "elite" or mob.classification == "worldboss")
                 -- Silver for rarespawns, Gold for elites, Bronze for normal mobs
                 local col = isRareMob and "|cffe0e0e0" or (isEliteMob and "|cffffd100" or "|cffe5a558")
-
-                local coordTag = ""
-                if isRareMob and mob.coords and mob.coords[1] then
-                    coordTag = string.format(" |cffaaaaaa(%0.1f, %0.1f)|r", mob.coords[1].x, mob.coords[1].y)
-                end
-                row.title:SetText(string.format("%s%s|r%s", col, data.name, coordTag))
-                row.title:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
 
                 local killsOrLoots
                 if isRareMob and (not mob.kills or mob.kills == 0) and (not mob.loot or not mob.loot.totalLoots or mob.loot.totalLoots == 0) then
@@ -661,6 +902,16 @@ function addon:UpdateTreeListRows()
                     killsOrLoots = "0 loots"
                 end
                 row.value:SetText(string.format("|cff888888%s|r", killsOrLoots))
+
+                local levelPrefix = FormatMobLevelPrefix(mob)
+                local coordTag = ""
+                if isRareMob and mob.coords and mob.coords[1] then
+                    coordTag = string.format(" |cffaaaaaa(%0.1f, %0.1f)|r", mob.coords[1].x, mob.coords[1].y)
+                end
+                row.title:ClearAllPoints()
+                row.title:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
+                row.title:SetPoint("RIGHT", row.value, "LEFT", -6, 0)
+                row.title:SetText(string.format("%s%s%s|r%s", levelPrefix, col, data.name, coordTag))
 
                 if self.selectedMob and self.selectedMob.npcID == mob.npcID then
                     row.selectTex:Show()
@@ -962,6 +1213,9 @@ function addon:ToggleCompendiumWindow()
         win:Hide()
     else
         win:Show()
+        if self.UpdateSortButtons then
+            self:UpdateSortButtons()
+        end
         self:RefreshTreeList()
     end
 end

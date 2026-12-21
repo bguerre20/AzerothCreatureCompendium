@@ -50,6 +50,10 @@ addon.DEFAULT_SETTINGS = {
     showMinimap = true,            -- Show minimap button
     minimapAngle = 210,            -- Position angle around minimap
 
+    -- Compendium Browser Preferences
+    browserSortBy = "ZONE",        -- "ZONE" (alphabetical zones), "LEVEL" (creature level), or "KILLS" (creature kill count)
+    browserSortAsc = true,         -- true = ascending, false = descending
+
     -- Combat Log Discovery
     trackCombat = true,            -- Monitor combat log for attacks and spells
     trackImmunities = true,        -- Monitor combat log for spell/mechanic immunities

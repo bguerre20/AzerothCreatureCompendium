@@ -91,6 +91,12 @@ function addon:InitDatabase()
     if db.settings.debugMode == nil then
         db.settings.debugMode = false
     end
+    if db.settings.browserSortBy ~= "ZONE" and db.settings.browserSortBy ~= "LEVEL" and db.settings.browserSortBy ~= "KILLS" then
+        db.settings.browserSortBy = "ZONE"
+    end
+    if db.settings.browserSortAsc == nil then
+        db.settings.browserSortAsc = true
+    end
 
     db.zones = db.zones or {}
     db.npcToZones = db.npcToZones or {}

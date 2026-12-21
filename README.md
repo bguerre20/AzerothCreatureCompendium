@@ -37,13 +37,14 @@
 - **Instance Restriction Notice:** Displays a compact 3-line notice on dungeon and raid tooltips when Blizzard API restrictions block creature lookups (shown by default, can be hidden in settings or via `/acc notice`).
 
 ### 2. Compendium Browser (`/acc`)
-- **Zone & Creature List:** Searchable list of discovered open-world zones, dungeons, and creatures. Hover over any zone or dungeon to view how many creatures and research ranks you have recorded there.
+- **Zone & Creature List:** Searchable list of discovered open-world zones, dungeons, and creatures with inline creature levels (such as `[12]` or `[12-14]`). Hover over any zone or dungeon to view recorded research ranks, or hover over a creature to preview its level and totals.
+- **Sorting Controls:** Sort the browser list by **Zone** (alphabetical A-Z or Z-A), **Level** (creatures inside each zone ordered by level), or **Kills** (creatures inside each zone ordered by kill count). Click the active sort button again to reverse the direction; your preference is saved between sessions.
 - **Creature Entry Card:**
   - **3D Model Preview:** Interactive creature model with click-and-drag rotation.
   - **Bestiary Ranks:** Creatures gain research ranks as you kill, loot, and harvest them, progressing from *Safari Greenhorn* to *Nesingwary's Apprentice*, *Master of the Hunt*, and *The Hemetinator*.
   - **Subzone Locations (`Found in:`):** Lists the local subzones where you have spotted each creature (for example, *Coldridge Valley and Kharanos*).
+  - **Loot Table Tab (Default):** Shows total looted corpses, empty loots, average coin, and item drop rates. Shift-click any item to link it in chat.
   - **Combat & Abilities Tab:** Lists recorded immunities and spells cast by the creature. Hover over any spell to view its Blizzard spell tooltip.
-  - **Loot Table Tab:** Shows total looted corpses, empty loots, average coin, and item drop rates. Shift-click any item to link it in chat.
   - **Professions Tab:** Lists corpse gathering yields for Skinning, Mining, Herbalism, and Engineering.
 - **Search Filter:** Filter the compendium by zone, subzone, creature name, spell, loot item, or profession material.
 

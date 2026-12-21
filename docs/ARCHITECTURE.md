@@ -66,7 +66,7 @@ graph TD
 
     subgraph Presentation_Layer["User Presentation Layer"]
         TOOLTIPS["Tooltip Engine (Tooltip.lua)<br/>• Sidecars (Beside / Above)<br/>• Embedded in GameTooltip<br/>• Modes: SHIFT/CTRL/ALT/ALWAYS/NEVER"]
-        WINDOW["Pokédex Browser (CompendiumWindow.lua)<br/>• Left Tree Explorer (Zone/Mob)<br/>• Interactive 3D Model<br/>• Tabs: Combat / Loot / Profs"]
+        WINDOW["Pokédex Browser (CompendiumWindow.lua)<br/>• Left Tree Explorer (Zone/Mob + Levels)<br/>• Sort Bar: Zone / Level / Kills<br/>• Interactive 3D Model<br/>• Tabs: Loot (Default) / Combat / Profs"]
         MINIMAP["Draggable Minimap Button"]
         SETTINGS["Blizzard Interface Settings (Options.lua)<br/>• 5-Choice Mode Selectors<br/>• Layout & Docking Selectors"]
     end
@@ -111,7 +111,7 @@ The addon is modularized across seven specialized Lua files plus the TOC manifes
 | **3** | [CombatLog.lua](../CombatLog.lua) | Taint-free combat discovery engine. Observes spellcasts, deferred out-of-combat spell resolution, and correlates error notifications to detect school/mechanic immunities without accessing restricted combat logs. | `InferSpellSchool()`, `MatchMechanicByName()`, `addon:ProcessPendingSpellResolutions()`, `AzerothCompendiumCombatListenerFrame` |
 | **4** | [Core.lua](../Core.lua) | Master event listener, battleground inactivity guard (`IsInBattleground()`), creature unit inspector, secret unit token sanitizer, dungeon/instance location resolver, hostile/attackable creature eligibility guard, real-time target death & corpse GUID kill tracking (`UNIT_HEALTH` / `UNIT_FLAGS` with `UnitIsTapDenied` guard), profession harvest correlation, coin transaction parser, and safe spell info resolver. | `addon:IsInBattleground()`, `addon:SanitizeUnitToken()`, `addon:IsUnitDead()`, `addon:TryRecordUnitKill()`, `addon:ResolveSpellInfo()`, `addon:GetSpellName()`, `addon:ProcessLoot()`, `addon:CacheUnit()`, `addon:IsEligibleMobUnit()`, `addon:IdentifyGatheringSpell()`, `addon:GetPlayerLocation()`, `addon:GetNPCIDFromGUID()` |
 | **5** | [Tooltip.lua](../Tooltip.lua) | Dual tooltip layout engine: Dedicated Tri-sidecars (with dynamic Beside or Above/Below screen docking, and Main Tooltip vs Mouse Cursor anchoring) or single merged `GameTooltip` embedding with live modifier detection (`SHIFT`/`CTRL`/`ALT`/`ALWAYS`/`NEVER`), battleground early-exit, toggleable compact 3-line API restriction notices, hostile creature filtering, and toggleable first mob encounter discovery placeholders. | `addon:OnTooltipSetUnit()`, `addon:FormatCoinString()`, `addon:UpdateCompanionTooltips()`, `addon:IsEmbeddedLayout()`, `addon:GetTooltipHintText()`, `AzerothCompendiumLootTooltip`, `AzerothCompendiumCombatTooltip`, `AzerothCompendiumProfessionTooltip` |
-| **6** | [CompendiumWindow.lua](../CompendiumWindow.lua) | Two-pane Pokédex browser (`/acc`). Features live search (by creature, zone, subzone, item, or spell), collapsible Zone tree (with hover tooltips for Bestiary Progression ranks and badge icons), 3D interactive model rendering with mouse drag rotation, tabbed metadata cards, Bestiary Progression Rank display with Blizzard medal/portrait badges, creature sub-location display ("Found in:"), and `LibDBIcon-1.0` / `LibDataBroker-1.1` compatible minimap button. | `addon:CreateCompendiumWindow()`, `addon:ToggleCompendiumWindow()`, `addon:CreateMinimapButton()`, `addon:RegisterDataBrokerLauncher()`, `addon:SetMinimapButtonShown()` |
+| **6** | [CompendiumWindow.lua](../CompendiumWindow.lua) | Two-pane Pokédex browser (`/acc`). Features live search (by creature, zone, subzone, item, or spell), collapsible Zone tree with inline creature level prefixes (`[12]`, `[12-14]`, `[??]`) and hover tooltips for Bestiary Progression ranks and creature details, taint-free native sort bar (`Zone` A-Z/Z-A, `Level` low/high, `Kills` high/low with SavedVariables persistence), 3D interactive model rendering with mouse drag rotation, tabbed metadata cards (`Loot Table` default, `Combat & Abilities`, `Professions`), Bestiary Progression Rank display with Blizzard medal/portrait badges, creature sub-location display ("Found in:"), and `LibDBIcon-1.0` / `LibDataBroker-1.1` compatible minimap button. | `addon:CreateCompendiumWindow()`, `addon:ToggleCompendiumWindow()`, `addon:UpdateSortButtons()`, `addon:CreateMinimapButton()`, `addon:RegisterDataBrokerLauncher()`, `addon:SetMinimapButtonShown()` |
 | **7** | [Options.lua](../Options.lua) | Blizzard Interface Options integration (`Settings.RegisterCanvasLayoutCategory`), 5-mode activation button selectors (`SHIFT`, `CTRL`, `ALT`, `ALWAYS`, `NEVER`), layout mode buttons (`SIDECAR` vs `EMBEDDED`), anchor point buttons (`BLIZZARD` vs `CURSOR`), sidecar docking selectors (`HORIZONTAL` vs `VERTICAL`), feature and Debug Mode checkboxes, and instance/battleground restriction notice. | `addon:RefreshOptionsHotkeys()`, `addon:RefreshOptionsLayout()`, `addon:OpenOptions()` |
 
 ### Packaging & Release Manifests
@@ -343,6 +343,8 @@ AzerothCreatureCompendiumDB
 │     ├── showRestrictionNotice: boolean
 │     ├── showSample: boolean
 │     ├── showMinimap: boolean
+│     ├── browserSortBy: "ZONE" | "LEVEL" | "KILLS"
+│     ├── browserSortAsc: boolean
 │     ├── trackCombat: boolean
 │     ├── trackImmunities: boolean
 │     └── debugMode: boolean
