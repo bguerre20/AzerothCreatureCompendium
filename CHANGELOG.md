@@ -1,9 +1,12 @@
 # Azeroth Creature Compendium
 
-## Unreleased
-- Split the instance API restriction tooltip notice into three compact lines so narrow tooltips do not stretch wide.
-- Added an Options setting and `/acc notice` slash command to hide or show the dungeon and raid API restriction notice.
-- Standardized `lint.ps1`, `deploy.ps1`, GitHub Actions workflows, `.pkgmeta` ignore rules, and MIT `LICENSE` packaging metadata.
+## v1.1.0 (2026-12-21)
+- Added automatic post-dungeon creature name resolution so mobs recorded as `Creature <ID>` while inside restricted instances update to their real names once you leave the dungeon, with live updates in the Compendium window and a `/acc resolve` slash command.
+- Added creature level prefixes (`[12]`, `[12-14]`, `[??]`) to the Compendium browser list and hover tooltips.
+- Added Zone, Level, and Kills sort buttons to the Compendium browser with ascending and descending direction toggles saved between sessions.
+- Changed the Compendium browser to open the Loot Table tab by default when viewing a creature.
+- Split the dungeon and raid API restriction tooltip notice into three compact lines so narrow tooltips do not stretch wide.
+- Added an Options setting and `/acc notice` slash command to hide or show the dungeon and raid API restriction tooltip notice.
 
 ## v1.0.0 (2026-11-08)
 - Promoted Azeroth Creature Compendium from beta to full release (`v1.0.0`) for the World of Warcraft Forever launch.
