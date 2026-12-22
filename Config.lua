@@ -17,7 +17,7 @@ if not tocVersion or tocVersion:find("@") then
     tocVersion = "1.0.0"
 end
 addon.VERSION = tocVersion
-addon.AUTHOR = "Bryan"
+addon.AUTHOR = "Kaelisk"
 addon.ICON = "Interface\\Icons\\INV_Misc_Book_09"
 
 -- Default Configuration

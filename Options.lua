@@ -26,7 +26,7 @@ local function InitializeOptions()
     local version = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     local displayVer = addon.VERSION or "1.0.0"
     if not displayVer:match("^v") then displayVer = "v" .. displayVer end
-    version:SetText(displayVer .. " by " .. (addon.AUTHOR or "Bryan"))
+    version:SetText(displayVer .. " by " .. (addon.AUTHOR or "Kaelisk"))
 
     -- Subtitle / Description
     local subtitle = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")

@@ -127,7 +127,7 @@ The addon is modularized across seven specialized Lua files plus the TOC manifes
 | [DEPLOYMENT_PIPELINE.md](../DEPLOYMENT_PIPELINE.md) | End-to-end visual sequence documentation for the GitHub Actions -> BigWigs Packager -> CurseForge CDN release pipeline. | Developers, Release Engineers |
 | [.github/workflows/lint.yml](../.github/workflows/lint.yml) | Continuous Integration workflow running `luacheck .` on pushes (`main`, `feat/**`, `fix/**`, `chore/**`) and pull requests (`main`). | GitHub Actions CI |
 | [.github/workflows/release.yml](../.github/workflows/release.yml) | Automated release packaging workflow running `BigWigsMods/packager@v2` on `v*` tags. | GitHub Actions CI |
-| [LICENSE](../LICENSE) | MIT License (`Copyright (c) 2026 Bryan`). | Players, Distributors |
+| [LICENSE](../LICENSE) | MIT License (`Copyright (c) 2026 Kaelisk`). | Players, Distributors |
 
 ---
 
