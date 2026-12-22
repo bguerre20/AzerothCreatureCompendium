@@ -1,5 +1,8 @@
 # Azeroth Creature Compendium
 
+## v1.1.1 (2026-12-22)
+- Updated addon author metadata and license to Kaelisk.
+
 ## v1.1.0 (2026-12-21)
 - Added automatic post-dungeon creature name resolution so mobs recorded as `Creature <ID>` while inside restricted instances update to their real names once you leave the dungeon, with live updates in the Compendium window and a `/acc resolve` slash command.
 - Added creature level prefixes (`[12]`, `[12-14]`, `[??]`) to the Compendium browser list and hover tooltips.
