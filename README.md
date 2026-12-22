@@ -87,3 +87,12 @@ Use `/acc`, `/compendium`, `/pokedex`, or the legacy aliases `/bgl` and `/bgloot
 
 - **BgLootLogger Migration:** Existing `BgLootLoggerDB` saved data is automatically imported into `AzerothCreatureCompendiumDB` on first load.
 - **Architecture & Development Docs:** For event flows, database schema details, and contributor guidelines, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## More Addons by Bryan
+
+Lightweight, zero-taint addons designed to look and feel native to World of Warcraft Classic and WoW Forever:
+
+- **PlayTimeStats** - Account-wide `/played` totals, Active vs. Idle charts, and 10-category activity breakdowns.
+- **Better Roll Window** - Moveable bronze loot roll frames, live party roll results, and searchable roll history.
+- **Classic Damage Meter Skin** - Classic WoW notched bronze frame styling for Blizzard's built-in Damage Meter.
+- **Minimal Quest Tracker** - Lightweight 1-to-1 Quest Log tracker with Auto-Zone filtering and quest pinning.
