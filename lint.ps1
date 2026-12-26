@@ -126,6 +126,17 @@ function Invoke-HygieneChecks {
         $nsVarsByFile[$fullPath] = $nsVars
     }
 
+    # Include non-library .xml files (e.g., Bindings.xml, frame XML scripts) in H003 caller corpus
+    $xmlFiles = Get-ChildItem -LiteralPath $Root -Recurse -Filter "*.xml" -File | Where-Object {
+        $rel = $_.FullName.Substring($Root.Length).TrimStart('\')
+        $rel -notmatch '^(Libs|\.tools|\.git)\\'
+    }
+    foreach ($xf in $xmlFiles) {
+        $xmlRaw = [System.IO.File]::ReadAllText($xf.FullName)
+        $xmlStripped = [regex]::Replace($xmlRaw, '(?s)<!--.*?-->', ' ')
+        [void]$combinedStripped.AppendLine($xmlStripped)
+    }
+
     $corpus = $combinedStripped.ToString()
     $funcDefs = [System.Collections.Generic.List[object]]::new()
     $fieldAssigns = [System.Collections.Generic.List[object]]::new()
