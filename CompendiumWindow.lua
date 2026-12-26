@@ -1213,19 +1213,10 @@ function addon:ToggleCompendiumWindow()
         win:Hide()
     else
         win:Show()
-        if self.UpdateSortButtons then
-            self:UpdateSortButtons()
-        end
+        self:UpdateSortButtons()
         self:RefreshTreeList()
-        if self.QueueUnresolvedCreatureNames then
-            self:QueueUnresolvedCreatureNames(false, false)
-        end
+        self:QueueUnresolvedCreatureNames(false, false)
     end
-end
-
--- Backward compatibility alias
-function addon:ToggleLootWindow()
-    self:ToggleCompendiumWindow()
 end
 
 -------------------------------------------------------------------------------

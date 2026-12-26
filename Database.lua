@@ -730,29 +730,6 @@ function addon:RecordProfessionLoot(mapID, zoneName, npcID, mobName, professionN
     return mob
 end
 
--- Records Melee / Auto-Attacks performed by creature
-function addon:RecordMeleeAttack(mapID, zoneName, npcID, mobName, amount, school, subZone)
-    local mob = self:GetOrCreateMob(mapID, zoneName, npcID, mobName, subZone)
-    if not mob then return end
-
-    local atk = mob.combat.attacks
-    atk.swings = (atk.swings or 0) + 1
-    school = school or 1
-    atk.school = school
-
-    amount = math.floor(amount or 0)
-    if amount > 0 then
-        if atk.minDmg == 0 or amount < atk.minDmg then
-            atk.minDmg = amount
-        end
-        if amount > atk.maxDmg then
-            atk.maxDmg = amount
-        end
-        atk.totalDmg = (atk.totalDmg or 0) + amount
-        atk.avgDmg = math.floor(atk.totalDmg / atk.swings)
-    end
-end
-
 -- Records a spell cast by creature
 function addon:RecordSpellCast(mapID, zoneName, npcID, mobName, spellId, spellName, spellSchool, icon, subZone)
     if not spellId then return end
@@ -789,95 +766,6 @@ function addon:RecordSpellCast(mapID, zoneName, npcID, mobName, spellId, spellNa
     if spellName and spellName ~= "" then spell.name = spellName end
     if icon then spell.icon = icon end
     if spellSchool and spellSchool > 1 then spell.school = spellSchool end
-end
-
--- Records spell damage dealt by creature
-function addon:RecordSpellDamage(mapID, zoneName, npcID, mobName, spellId, spellName, spellSchool, amount, overkill, isPeriodic, icon, subZone)
-    if not spellId then return end
-    spellId = tonumber(spellId)
-    if not spellId then return end
-
-    zoneName = self:SafeString(zoneName, "Unknown Zone")
-    mobName = self:SafeString(mobName, "Creature " .. npcID)
-    spellName = self:SafeString(spellName, nil)
-
-    local mob = self:GetOrCreateMob(mapID, zoneName, npcID, mobName, subZone)
-    if not mob then return end
-
-    self:RecordSpellCast(mapID, zoneName, npcID, mobName, spellId, spellName, spellSchool, icon, subZone)
-    local spell = mob.combat.spells[spellId]
-    if not spell then return end
-
-    amount = math.floor(amount or 0)
-    if amount > 0 then
-        if spell.minDmg == 0 or amount < spell.minDmg then
-            spell.minDmg = amount
-        end
-        if amount > spell.maxDmg then
-            spell.maxDmg = amount
-        end
-        spell.totalDmg = (spell.totalDmg or 0) + amount
-        local hitCount = (spell.hits or 0) + 1
-        spell.hits = hitCount
-        spell.avgDmg = math.floor(spell.totalDmg / hitCount)
-    end
-end
-
--- Records spell healing done by creature
-function addon:RecordSpellHeal(mapID, zoneName, npcID, mobName, spellId, spellName, spellSchool, amount, icon, subZone)
-    if not spellId then return end
-    spellId = tonumber(spellId)
-    if not spellId then return end
-
-    zoneName = self:SafeString(zoneName, "Unknown Zone")
-    mobName = self:SafeString(mobName, "Creature " .. npcID)
-    spellName = self:SafeString(spellName, nil)
-
-    local mob = self:GetOrCreateMob(mapID, zoneName, npcID, mobName, subZone)
-    if not mob then return end
-
-    self:RecordSpellCast(mapID, zoneName, npcID, mobName, spellId, spellName, spellSchool, icon, subZone)
-    local spell = mob.combat.spells[spellId]
-    if not spell then return end
-
-    spell.isHeal = true
-    amount = math.floor(amount or 0)
-    if amount > 0 then
-        if spell.minDmg == 0 or amount < spell.minDmg then
-            spell.minDmg = amount
-        end
-        if amount > spell.maxDmg then
-            spell.maxDmg = amount
-        end
-        spell.totalDmg = (spell.totalDmg or 0) + amount
-        local healCount = (spell.heals or 0) + 1
-        spell.heals = healCount
-        spell.avgDmg = math.floor(spell.totalDmg / healCount)
-    end
-end
-
--- Records aura application by creature
-function addon:RecordSpellAura(mapID, zoneName, npcID, mobName, spellId, spellName, spellSchool, auraType, icon, subZone)
-    if not spellId then return end
-    spellId = tonumber(spellId)
-    if not spellId then return end
-
-    zoneName = self:SafeString(zoneName, "Unknown Zone")
-    mobName = self:SafeString(mobName, "Creature " .. npcID)
-    spellName = self:SafeString(spellName, nil)
-
-    local mob = self:GetOrCreateMob(mapID, zoneName, npcID, mobName, subZone)
-    if not mob then return end
-
-    self:RecordSpellCast(mapID, zoneName, npcID, mobName, spellId, spellName, spellSchool, icon, subZone)
-    local spell = mob.combat.spells[spellId]
-    if not spell then return end
-
-    if auraType == "BUFF" then
-        spell.isBuff = true
-    elseif auraType == "DEBUFF" then
-        spell.isDebuff = true
-    end
 end
 
 -- Records an observed immunity on a creature
@@ -981,11 +869,6 @@ function addon:GetMobData(npcID, mapID)
     end
 
     return nil, nil, false
-end
-
--- Backward compatibility function for loot queries
-function addon:GetMobLootData(npcID, mapID)
-    return self:GetMobData(npcID, mapID)
 end
 
 -- Sorted Item List Helper

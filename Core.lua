@@ -228,7 +228,7 @@ function addon:ProcessCreatureNameResolveTick(token)
         end
     end
 
-    if resolvedThisTick > 0 and self.browserWindow and self.browserWindow:IsShown() and self.RefreshTreeList then
+    if resolvedThisTick > 0 and self.browserWindow and self.browserWindow:IsShown() then
         self:RefreshTreeList()
     end
 
@@ -285,7 +285,7 @@ function addon:QueueUnresolvedCreatureNames(verbose, resetAttempts)
     end
 
     local unresolved, repairedFromCache = self:GetUnresolvedCreatureIDs()
-    if repairedFromCache > 0 and self.browserWindow and self.browserWindow:IsShown() and self.RefreshTreeList then
+    if repairedFromCache > 0 and self.browserWindow and self.browserWindow:IsShown() then
         self:RefreshTreeList()
     end
 

@@ -9,8 +9,6 @@ _G["AzerothCreatureCompendium"] = addon
 _G["BgLootLogger"] = addon
 
 -- Addon Metadata
-addon.NAME = "Azeroth Creature Compendium"
-addon.SHORT_NAME = "Compendium"
 local tocVersion = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("AzerothCreatureCompendium", "Version"))
     or (GetAddOnMetadata and GetAddOnMetadata("AzerothCreatureCompendium", "Version"))
 if not tocVersion or tocVersion:find("@") then
@@ -18,7 +16,6 @@ if not tocVersion or tocVersion:find("@") then
 end
 addon.VERSION = tocVersion
 addon.AUTHOR = "Kaelisk"
-addon.ICON = "Interface\\Icons\\INV_Misc_Book_09"
 
 -- Default Configuration
 addon.DEFAULT_SETTINGS = {
@@ -72,14 +69,6 @@ addon.QUALITY_HEX = {
     [5] = "ff8000", -- Legendary (Orange)
 }
 
-addon.QUALITY_NAMES = {
-    [0] = "Poor (Grey+)",
-    [1] = "Common (White+)",
-    [2] = "Uncommon (Green+)",
-    [3] = "Rare (Blue+)",
-    [4] = "Epic (Purple+)"
-}
-
 -- Spell Schools (bitmask indices used in combat log)
 addon.SCHOOL_MASKS = {
     [1]   = { key = "PHYSICAL", name = "Physical", color = "ffffff", r = 1.0,  g = 1.0,  b = 1.0 },
@@ -109,21 +98,6 @@ addon.IMMUNITY_COLORS = {
     SILENCE   = { hex = "ffcc66", text = "Silence Immune", icon = "Interface\\Icons\\Spell_Holy_Silence" },
     SLEEP     = { hex = "6699ff", text = "Sleep Immune",   icon = "Interface\\Icons\\Spell_Nature_Sleep" },
     POISON    = { hex = "00ff88", text = "Poison Immune",  icon = "Interface\\Icons\\Ability_Creature_Poison_01" },
-}
-
--- Known Taunt Spells
-addon.TAUNT_SPELLS = {
-    [355]   = true, -- Taunt (Warrior)
-    [1161]  = true, -- Challenging Shout
-    [694]   = true, -- Mocking Blow
-    [7400]  = true, -- Mocking Blow rank 2
-    [7402]  = true, -- Mocking Blow rank 3
-    [6795]  = true, -- Growl (Druid)
-    [5209]  = true, -- Challenging Roa
-    [17735] = true, -- Torment (Warlock Voidwalker)
-    [31789] = true, -- Righteous Defense (Paladin)
-    [49576] = true, -- Death Grip
-    [56222] = true, -- Dark Command
 }
 
 -- Secret value detection (WoW 11.0+ / 12.0+ security protection against combat-tainted secret values)
@@ -258,14 +232,7 @@ local function SlashCommandHandler(msg)
         addon:OpenOptions()
     elseif cmd == "minimap" or cmd == "icon" then
         local newState = not addon.db.settings.showMinimap
-        if addon.SetMinimapButtonShown then
-            addon:SetMinimapButtonShown(newState)
-        else
-            addon.db.settings.showMinimap = newState
-            if addon.minimapButton then
-                if newState then addon.minimapButton:Show() else addon.minimapButton:Hide() end
-            end
-        end
+        addon:SetMinimapButtonShown(newState)
         addon:Print("Minimap button: %s", addon.db.settings.showMinimap and "|cff00ff00Enabled|r" or "|cffff2020Disabled|r")
     elseif cmd == "status" or cmd == "info" then
         addon:PrintStatus()
@@ -341,11 +308,7 @@ local function SlashCommandHandler(msg)
         addon.db.settings.debugMode = not addon.db.settings.debugMode
         addon:Print("Debug mode (show raw Lua errors): %s", addon.db.settings.debugMode and "|cffff8000Enabled|r" or "|cff00ff00Disabled (Safe Mode)|r")
     elseif cmd == "resolve" or cmd == "resolvenames" or cmd == "names" then
-        if addon.QueueUnresolvedCreatureNames then
-            addon:QueueUnresolvedCreatureNames(true, true)
-        else
-            addon:Print("Creature name resolver is unavailable.")
-        end
+        addon:QueueUnresolvedCreatureNames(true, true)
     elseif cmd == "max" or cmd == "top" or cmd == "limit" then
         local num = tonumber(param)
         if num and num >= 1 and num <= 25 then

@@ -8,7 +8,6 @@ local _, addon = ...
 
 local panel = CreateFrame("Frame", "AzerothCompendiumOptionsPanel", UIParent)
 panel.name = "Creature Compendium"
-addon.optionsPanel = panel
 
 local function InitializeOptions()
     -- Addon Icon
@@ -387,15 +386,7 @@ local function InitializeOptions()
         minimapLabel:SetFontObject("GameFontHighlight")
     end
     minimapCheck:SetScript("OnClick", function(self)
-        local val = self:GetChecked()
-        if addon.SetMinimapButtonShown then
-            addon:SetMinimapButtonShown(val)
-        else
-            addon.db.settings.showMinimap = val
-            if addon.minimapButton then
-                if val then addon.minimapButton:Show() else addon.minimapButton:Hide() end
-            end
-        end
+        addon:SetMinimapButtonShown(self:GetChecked())
     end)
 
     -- Checkbox: Debug Mode (Show raw Lua errors vs fail-safe suppression)
